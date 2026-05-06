@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { supabase } from './supabaseClient';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Auth from './pages/Auth';
 import Dashboard from './pages/Dashboard';
 import JobDetails from './pages/JobDetails';
@@ -9,31 +8,19 @@ import Quiz from './pages/Quiz';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminLogin from './pages/AdminLogin';
 import Homepage from './pages/Homepage';
-import './index.css';
 
 function App() {
   useEffect(() => {
-    // Sync Supabase session with sessionStorage for the backend to use
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session) {
-        sessionStorage.setItem('userEmail', session.user.email);
-        sessionStorage.setItem('userId', session.user.id);
-      } else {
-        sessionStorage.removeItem('userEmail');
-        sessionStorage.removeItem('userId');
-        sessionStorage.removeItem('jobsFetched');
-        sessionStorage.removeItem('fetchedJobsData');
-      }
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
+    if (!sessionStorage.getItem('userId')) {
+      sessionStorage.removeItem('userEmail');
+      sessionStorage.removeItem('jobsFetched');
+      sessionStorage.removeItem('fetchedJobsData');
+    }
   }, []);
 
   return (
     <Router>
-      <div className="app-container">
+      <div className="app-container flex min-h-screen flex-col bg-slate-50 bg-fixed font-sans text-slate-900 antialiased bg-[radial-gradient(at_0%_0%,rgba(0,119,255,0.1)_0px,transparent_50%),radial-gradient(at_100%_0%,rgba(255,77,0,0.1)_0px,transparent_50%),radial-gradient(at_50%_100%,rgba(45,27,107,0.1)_0px,transparent_50%)]">
         <Routes>
           <Route path="/" element={<Homepage />} />
           <Route path="/auth" element={<Auth />} />

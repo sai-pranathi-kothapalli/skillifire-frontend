@@ -1,3 +1,4 @@
-const API_BASE_URL = 'http://192.168.88.34:8000/api';
+// Must end with /api — backend routes are /api/auth/..., /api/evaluate, etc.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
 
 export default API_BASE_URL;

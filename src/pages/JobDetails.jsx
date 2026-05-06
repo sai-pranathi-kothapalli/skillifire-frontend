@@ -7,11 +7,20 @@ import {
 import DetailedATSReport from '../components/DetailedATSReport';
 import DetailedQuizReport from '../components/DetailedQuizReport';
 import Sidebar from '../components/Sidebar';
-import SuccessModal from '../components/SuccessModal';
-import './Dashboard.css';
-import './JobDetails.css';
-import './Quiz.css';
 import API_BASE_URL from '../apiConfig';
+
+const glass =
+  'rounded-3xl border border-slate-200/80 bg-white shadow-[0_20px_40px_-10px_rgba(0,0,0,0.05)]';
+
+const mainShell =
+  'min-h-screen flex-1 bg-slate-50 bg-[radial-gradient(at_0%_0%,rgba(79,70,229,0.05)_0px,transparent_50%),radial-gradient(at_100%_100%,rgba(249,115,22,0.05)_0px,transparent_50%)] px-4 py-8 sm:px-8 lg:ml-[280px] lg:px-10 lg:py-10';
+
+const btnPrimary =
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-orange-400 via-[#ff4d00] to-pink-600 px-5 py-3 font-semibold text-white shadow-lg shadow-orange-500/20 transition hover:-translate-y-0.5 disabled:opacity-60';
+const btnOutline =
+  'inline-flex items-center justify-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-5 py-3 font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50';
+const btnSuccess =
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-emerald-700';
 
 const JobDetails = () => {
   const { id } = useParams();
@@ -24,7 +33,6 @@ const JobDetails = () => {
   const [isMatching, setIsMatching] = useState(false);
   const [matchComplete, setMatchComplete] = useState(false);
   const [uiError, setUiError] = useState(null);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [currentScore, setCurrentScore] = useState(0);
   const [atsResult, setAtsResult] = useState(null);
   const fileInputRef = useRef(null);
@@ -293,33 +301,45 @@ const JobDetails = () => {
     ];
 
     return (
-      <div className="experience-flow-container animate-fade-in">
-        <div className="flow-steps">
-          {stages.map((s, i) => {
-            const isCompleted = stages.findIndex(st => st.id === highestStage) > i || (s.id === 'match' && matchComplete) || (s.id === 'ats' && matchComplete) || (s.id === 'quiz' && ((quizStep === 'result' && quizScore >= 5) || quizAttemptData?.passed));
+      <div className={`${glass} animate-[fadeIn_0.6s_ease_forwards] p-6 sm:p-8`}>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {stages.map((s) => {
+            const isCompleted =
+              stages.findIndex((st) => st.id === highestStage) > i ||
+              (s.id === 'match' && matchComplete) ||
+              (s.id === 'ats' && matchComplete) ||
+              (s.id === 'quiz' && ((quizStep === 'result' && quizScore >= 5) || quizAttemptData?.passed));
             const isActive = activeStage === s.id;
-            const isLocked = stages.findIndex(st => st.id === highestStage) < i;
+            const isLocked = stages.findIndex((st) => st.id === highestStage) < i;
 
             return (
-              <React.Fragment key={s.id}>
-                <div 
-                  className={`flow-step-item ${isActive ? 'active' : ''} ${isCompleted ? 'completed' : ''} ${isLocked ? 'locked' : ''}`}
-                  onClick={() => !isLocked && setActiveStage(s.id)}
+              <button
+                key={s.id}
+                type="button"
+                disabled={isLocked}
+                className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition-all sm:gap-4 sm:p-4 ${
+                  isActive ? 'border-slate-900 bg-slate-100' : 'border-transparent bg-slate-50/80 hover:bg-slate-100'
+                } ${isLocked ? 'cursor-not-allowed opacity-45' : ''}`}
+                onClick={() => !isLocked && setActiveStage(s.id)}
+              >
+                <div
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 sm:h-[52px] sm:w-[52px] ${
+                    isCompleted
+                      ? 'border-emerald-500 bg-emerald-500 text-white'
+                      : isActive
+                        ? 'border-slate-900 bg-slate-900 text-white shadow-lg shadow-slate-900/20'
+                        : 'border-slate-200 bg-white text-slate-400'
+                  }`}
                 >
-                  <div className="step-icon-wrapper">
-                    {isCompleted ? <CheckCircle size={22} /> : s.icon}
-                  </div>
-                  <div className="step-info">
-                    <span className="step-subtext">{s.sub}</span>
-                    <span className="step-label">{s.label}</span>
-                  </div>
+                  {isCompleted ? <CheckCircle size={22} /> : s.icon}
                 </div>
-                {i < stages.length - 1 && (
-                    <div className={`flow-divider ${isCompleted ? 'completed' : ''}`}>
-                        <div className="divider-line"></div>
-                    </div>
-                )}
-              </React.Fragment>
+                <div className="min-w-0 flex flex-col gap-1">
+                  <span className="w-fit rounded bg-slate-200/80 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider text-slate-500 sm:text-[0.65rem]">
+                    {s.sub}
+                  </span>
+                  <span className="text-sm font-extrabold leading-tight text-slate-900 sm:text-base">{s.label}</span>
+                </div>
+              </button>
             );
           })}
         </div>
@@ -327,27 +347,35 @@ const JobDetails = () => {
     );
   };
 
-  if (!job) return <div className="loading-state">Loading job details...</div>;
+  if (!job)
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-600">Loading job details...</div>
+    );
 
   return (
-    <div className="dashboard-layout">
+    <div className="flex min-h-screen bg-slate-50">
       <Sidebar />
 
-      <main className="dashboard-main job-details-main">
-        <div className="back-nav animate-fade-in">
-          <button className="btn-icon-text back-btn" onClick={() => navigate('/dashboard')}>
+      <main className={mainShell}>
+        <div className="mb-6 animate-[fadeIn_0.6s_ease_forwards]">
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+            onClick={() => navigate('/dashboard')}
+          >
             <ArrowLeft size={20} /> Back to Jobs
           </button>
         </div>
 
-        <div className="job-details-container animate-fade-in">
-          {/* Hero Section */}
-          <div className="job-header glass-panel">
-            <div className="job-title-row">
-              <h2>{job.title}</h2>
-              <span className="job-type">{job.employmentType?.replace(/_/g, ' ') || job.type}</span>
+        <div className="mx-auto flex max-w-6xl flex-col gap-8 animate-[fadeIn_0.6s_ease_forwards]">
+          <div className={`${glass} relative overflow-hidden border-l-4 border-l-indigo-500 p-8 sm:p-10`}>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <h2 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">{job.title}</h2>
+              <span className="w-fit rounded-full bg-slate-100 px-4 py-1.5 text-xs font-extrabold uppercase text-slate-800">
+                {job.employmentType?.replace(/_/g, ' ') || job.type}
+              </span>
             </div>
-            <p className="job-company-location">
+            <p className="mt-2 text-lg font-medium text-slate-500">
               {job.company_name || job.company} • {(Array.isArray(job?.location) ? job.location : [job?.location || 'Remote']).join(' | ')}
             </p>
           </div>
@@ -355,98 +383,126 @@ const JobDetails = () => {
           {/* Integrated Flow */}
           {renderStageFlow()}
 
-          <div className="stage-content-wrapper animate-fade-in">
+          <div className="animate-[fadeIn_0.6s_ease_forwards]">
             {activeStage === 'match' && (
-              <div className="details-grid">
-                <div className="jd-section glass-panel">
-                  <div className="section-header">
-                    <h3><Briefcase size={24} className="text-primary" /> Job Description</h3>
-                    <div className="job-highlights-grid">
-                      <div className="highlight-item">
-                        <span className="h-label">Work Mode</span>
-                        <span className="h-value">{job.workMode}</span>
-                      </div>
-                      <div className="highlight-item">
-                        <span className="h-label">Experience</span>
-                        <span className="h-value">{job.experienceLevel}</span>
-                      </div>
-                      <div className="highlight-item">
-                        <span className="h-label">Salary (Full-time)</span>
-                        <span className="h-value">
-                          {job.salaryRangeFullTime ? `${job.salaryRangeFullTime.currency} ${job.salaryRangeFullTime.min.toLocaleString()} - ${job.salaryRangeFullTime.max.toLocaleString()}` : "Not Disclosed"}
-                        </span>
-                      </div>
+              <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
+                <div className={`${glass} p-8 sm:p-10`}>
+                  <h3 className="mb-6 flex items-center gap-3 text-xl font-extrabold text-slate-900">
+                    <Briefcase size={24} className="text-indigo-600" /> Job Description
+                  </h3>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-2xl bg-slate-50 p-4">
+                      <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Work Mode</span>
+                      <p className="mt-1 font-semibold text-slate-900">{job.workMode}</p>
+                    </div>
+                    <div className="rounded-2xl bg-slate-50 p-4">
+                      <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Experience</span>
+                      <p className="mt-1 font-semibold text-slate-900">{job.experienceLevel}</p>
+                    </div>
+                    <div className="rounded-2xl bg-slate-50 p-4">
+                      <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Salary (Full-time)</span>
+                      <p className="mt-1 font-semibold text-slate-900">
+                        {job.salaryRangeFullTime
+                          ? `${job.salaryRangeFullTime.currency} ${job.salaryRangeFullTime.min.toLocaleString()} - ${job.salaryRangeFullTime.max.toLocaleString()}`
+                          : 'Not Disclosed'}
+                      </p>
                     </div>
                   </div>
-                  
-                  <div className="jd-content mt-6">
-                    <div className="jd-description-text">
-                      <p>{job.description}</p>
-                    </div>
+
+                  <div className="mt-8">
+                    <p className="leading-relaxed text-slate-600">{job.description}</p>
 
                     {job.requiredSkills && job.requiredSkills.length > 0 && (
-                      <div className="jd-skills-section mt-6">
-                        <h4 className="flex items-center gap-2 mb-3"><Trophy size={18} className="text-accent" /> Required Skills</h4>
-                        <div className="skill-badges-flex">
-                          {job.requiredSkills.map(skill => (
-                            <span key={skill} className="skill-pill">{skill}</span>
+                      <div className="mt-8">
+                        <h4 className="mb-3 flex items-center gap-2 font-bold text-slate-900">
+                          <Trophy size={18} className="text-orange-500" /> Required Skills
+                        </h4>
+                        <div className="flex flex-wrap gap-2">
+                          {job.requiredSkills.map((skill) => (
+                            <span key={skill} className="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">
+                              {skill}
+                            </span>
                           ))}
                         </div>
                       </div>
                     )}
 
                     {job.education && (
-                      <div className="jd-education-section mt-6">
-                        <h4 className="flex items-center gap-2 mb-3"><BookOpen size={18} className="text-primary" /> Education Requirements</h4>
-                        <div className="edu-details">
-                          <p><strong>Qualification:</strong> {job.education.ugBranch?.join(', ') || 'Any Graduate'}</p>
-                          <p><strong>Passing Years:</strong> {job.education.passingYearFrom} - {job.education.passingYearTo}</p>
-                          <p><strong>Min. Percentage:</strong> {job.education.minimumPercentage}%</p>
+                      <div className="mt-8">
+                        <h4 className="mb-3 flex items-center gap-2 font-bold text-slate-900">
+                          <BookOpen size={18} className="text-indigo-600" /> Education Requirements
+                        </h4>
+                        <div className="space-y-2 text-sm text-slate-600">
+                          <p>
+                            <strong className="text-slate-800">Qualification:</strong>{' '}
+                            {job.education.ugBranch?.join(', ') || 'Any Graduate'}
+                          </p>
+                          <p>
+                            <strong className="text-slate-800">Passing Years:</strong> {job.education.passingYearFrom} -{' '}
+                            {job.education.passingYearTo}
+                          </p>
+                          <p>
+                            <strong className="text-slate-800">Min. Percentage:</strong> {job.education.minimumPercentage}%
+                          </p>
                         </div>
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="match-section glass-panel">
-                  <h3><Sparkles size={24} className="text-accent" /> Resume Compatibility</h3>
-                  <p className="subtitle mb-4">Our AI reads every line the same way a real recruiter would. Match your profile to unlock the next stage.</p>
-                  
-                  {uiError && <div className="ui-error-message"><AlertCircle size={18} /> {uiError}</div>}
-                  
-                  <div className="resume-upload-area mb-4">
-                    <input type="file" ref={fileInputRef} style={{display:'none'}} onChange={handleFileChange} />
-                    <div className="upload-placeholder" onClick={() => fileInputRef.current?.click()}>
-                      <div className="upload-icon-circle">
-                        <Upload size={32} />
-                      </div>
-                      <div className="upload-text">
-                        <span>{resumeFile ? resumeFile.name : "Drop your resume here"}</span>
-                        <p>Support for PDF, DOCX (Max 5MB)</p>
-                      </div>
+                <div className={`${glass} h-fit p-8 sm:p-10`}>
+                  <h3 className="mb-2 flex items-center gap-3 text-xl font-extrabold text-slate-900">
+                    <Sparkles size={24} className="text-orange-500" /> Resume Compatibility
+                  </h3>
+                  <p className="mb-6 text-slate-600">
+                    Our AI reads every line the same way a real recruiter would. Match your profile to unlock the next stage.
+                  </p>
+
+                  {uiError && (
+                    <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+                      <AlertCircle size={18} className="shrink-0" /> {uiError}
                     </div>
-                    <div className="or-divider">OR PASTE RESUME</div>
-                    <textarea 
-                        className="resume-textarea" 
-                        placeholder="Paste your professional summary or full resume text here..."
-                        rows={8}
-                        value={resumeText}
-                        onChange={e => setResumeText(e.target.value)}
+                  )}
+
+                  <div className="mb-6">
+                    <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileChange} />
+                    <button
+                      type="button"
+                      className="flex w-full cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-8 text-center transition hover:border-indigo-400 hover:bg-white"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm">
+                        <Upload size={32} className="text-indigo-600" />
+                      </div>
+                      <div>
+                        <span className="block font-semibold text-slate-800">{resumeFile ? resumeFile.name : 'Drop your resume here'}</span>
+                        <p className="mt-1 text-sm text-slate-500">Support for PDF, DOCX (Max 5MB)</p>
+                      </div>
+                    </button>
+                    <div className="my-4 text-center text-xs font-bold uppercase tracking-widest text-slate-400">Or paste resume</div>
+                    <textarea
+                      className="w-full resize-none rounded-2xl border-2 border-slate-200 bg-slate-50 p-4 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:bg-white"
+                      placeholder="Paste your professional summary or full resume text here..."
+                      rows={8}
+                      value={resumeText}
+                      onChange={(e) => setResumeText(e.target.value)}
                     />
                   </div>
-                  <button 
-                    className={`btn btn-primary w-full ${isMatching ? 'loading' : ''}`}
+                  <button
+                    type="button"
+                    className={`${btnPrimary} w-full`}
                     onClick={handleMatchResume}
                     disabled={isMatching || (matchComplete && currentScore >= 75)}
                   >
                     {isMatching ? (
-                        <div className="flex items-center justify-center gap-2">
-                            <div className="spinner-small"></div> Analyzing Profile...
-                        </div>
+                      <span className="flex items-center justify-center gap-2">
+                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                        Analyzing Profile...
+                      </span>
                     ) : matchComplete && currentScore >= 75 ? (
-                        "✅ MATCHED: " + currentScore + "%"
+                      `✅ MATCHED: ${currentScore}%`
                     ) : (
-                        "Calculate ATS Compatibility"
+                      'Calculate ATS Compatibility'
                     )}
                   </button>
                 </div>
@@ -454,45 +510,45 @@ const JobDetails = () => {
             )}
 
             {activeStage === 'ats' && (
-              <div className="ats-report-stage animate-fade-in">
-                <div className="ats-status-banner glass-panel mb-4">
-                  <div className="status-flex">
-                    <div className="score-badge-container">
-                      <div className="score-badge">
-                        <span className="score-val">{currentScore}%</span>
-                        <span className="score-label">ATS Score</span>
+              <div className="animate-[fadeIn_0.6s_ease_forwards]">
+                <div className={`${glass} mb-6 p-6 sm:p-8`}>
+                  <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
+                    <div className="flex flex-1 flex-col gap-4 sm:flex-row sm:items-center">
+                      <div className="text-center sm:text-left">
+                        <div className="text-4xl font-black text-slate-900">{currentScore}%</div>
+                        <div className="text-xs font-bold uppercase tracking-wide text-slate-500">ATS Score</div>
                       </div>
-                      <div className="score-progress-wrapper">
-                        <div className="score-progress-bar">
-                          <div 
-                            className="score-progress-fill" 
-                            style={{ width: `${currentScore}%` }}
-                          >
-                            <span className="fire-emoji">🔥</span>
-                          </div>
+                      <div className="min-h-3 flex-1 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="relative flex h-3 items-center justify-end rounded-full bg-gradient-to-r from-orange-400 to-[#ff4d00] pr-1 transition-all"
+                          style={{ width: `${currentScore}%` }}
+                        >
+                          <span className="text-xs">🔥</span>
                         </div>
                       </div>
                     </div>
-                    <div className="status-text">
-                      <h3 className={currentScore >= 75 ? "status-success" : "status-error"}>
-                        {currentScore >= 75 ? "✅ ATS Cleared!" : "❌ Below Threshold"}
+                    <div className="flex-1">
+                      <h3 className={`text-xl font-black ${currentScore >= 75 ? 'text-emerald-600' : 'text-red-600'}`}>
+                        {currentScore >= 75 ? '✅ ATS Cleared!' : '❌ Below Threshold'}
                       </h3>
-                      <p className="status-desc">
-                        {currentScore >= 75 
-                          ? "Your profile is a strong match. Quiz stage unlocked." 
-                          : "Your resume needs a few more keywords to stand out to recruiters."}
+                      <p className="mt-2 text-slate-600">
+                        {currentScore >= 75
+                          ? 'Your profile is a strong match. Quiz stage unlocked.'
+                          : 'Your resume needs a few more keywords to stand out to recruiters.'}
                       </p>
                       {currentScore < 75 && (
-                        <div className="motivational-quote">
-                          <Sparkles size={16} className="quote-icon" />
-                          <span>Don't worry! Make changes by looking at the suggestions below and reupload. You've got this!</span>
+                        <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                          <Sparkles size={16} className="shrink-0" />
+                          <span>
+                            Don&apos;t worry! Make changes by looking at the suggestions below and reupload. You&apos;ve got this!
+                          </span>
                         </div>
                       )}
                     </div>
                     {currentScore >= 75 && (
-                        <button className="btn btn-success ml-auto" onClick={() => setActiveStage('quiz')}>
-                            Proceed to Quiz <ArrowRight size={18} />
-                        </button>
+                      <button type="button" className={`${btnSuccess} shrink-0 self-start lg:ml-auto`} onClick={() => setActiveStage('quiz')}>
+                        Proceed to Quiz <ArrowRight size={18} />
+                      </button>
                     )}
                   </div>
                 </div>
@@ -501,109 +557,141 @@ const JobDetails = () => {
             )}
 
             {activeStage === 'quiz' && (
-              <div className="quiz-stage-container animate-fade-in">
+              <div className="animate-[fadeIn_0.6s_ease_forwards]">
                 {quizStep === 'rejected' ? (
-                    <div className="quiz-card glass-panel text-center p-5 animate-fade-in">
-                        <XCircle size={64} className="text-error mb-3" />
-                        <h2>Application Withdrawn</h2>
-                        <p className="mt-3">
-                            {quizAttemptData?.feedback || "Sorry, these are mandatory requirements for this position. Because you don't meet these criteria at this time, we cannot proceed with your application."}
-                        </p>
-                        <div className="flex gap-3 justify-center mt-4">
-                            <button className="btn btn-outline" onClick={() => navigate('/dashboard')}>Back to Dashboard</button>
-                            <button className="btn btn-primary" onClick={() => setActiveStage('match')}>View Job Again</button>
-                        </div>
+                  <div className={`${glass} p-8 text-center sm:p-10`}>
+                    <XCircle size={64} className="mx-auto text-red-500" />
+                    <h2 className="mt-4 text-2xl font-black text-slate-900">Application Withdrawn</h2>
+                    <p className="mt-4 text-slate-600">
+                      {quizAttemptData?.feedback ||
+                        "Sorry, these are mandatory requirements for this position. Because you don't meet these criteria at this time, we cannot proceed with your application."}
+                    </p>
+                    <div className="mt-6 flex flex-wrap justify-center gap-3">
+                      <button type="button" className={btnOutline} onClick={() => navigate('/dashboard')}>
+                        Back to Dashboard
+                      </button>
+                      <button type="button" className={btnPrimary} onClick={() => setActiveStage('match')}>
+                        View Job Again
+                      </button>
                     </div>
+                  </div>
                 ) : quizAttempted ? (
-                    <div className="quiz-card glass-panel text-center p-5 animate-fade-in">
-                        {quizAttemptData?.passed ? (
-                            <CheckCircle size={64} className="text-success mb-3" />
-                        ) : (
-                            <AlertCircle size={64} className="text-primary mb-3" />
-                        )}
-                        <h2>{quizAttemptData?.passed ? "Assessment Cleared!" : "Assessment Result"}</h2>
-                        <div className="final-score-display">
-                            <span className="score-big">{quizAttemptData ? Math.round((quizAttemptData.score / 100) * 6) : 0}</span>/6
-                        </div>
-                        <p className="mt-2 text-muted">
-                            {quizAttemptData?.feedback}
-                        </p>
-                        {quizAttemptData?.passed ? (
-                            <button className="btn btn-primary mt-4" onClick={() => setActiveStage('interview')}>
-                                Proceed to Interview <ArrowRight size={18} />
-                            </button>
-                        ) : (
-                            <button className="btn btn-outline mt-4" onClick={() => setActiveStage('match')}>Back to Job Details</button>
-                        )}
+                  <div className={`${glass} p-8 text-center sm:p-10`}>
+                    {quizAttemptData?.passed ? (
+                      <CheckCircle size={64} className="mx-auto text-emerald-500" />
+                    ) : (
+                      <AlertCircle size={64} className="mx-auto text-[#ff4d00]" />
+                    )}
+                    <h2 className="mt-4 text-2xl font-black text-slate-900">
+                      {quizAttemptData?.passed ? 'Assessment Cleared!' : 'Assessment Result'}
+                    </h2>
+                    <div className="mt-4 text-4xl font-black text-[#ff4d00]">
+                      {quizAttemptData ? Math.round((quizAttemptData.score / 100) * 6) : 0}
+                      <span className="text-2xl font-bold text-slate-400">/6</span>
                     </div>
+                    <p className="mt-4 text-slate-600">{quizAttemptData?.feedback}</p>
+                    {quizAttemptData?.passed ? (
+                      <button type="button" className={`${btnPrimary} mt-6`} onClick={() => setActiveStage('interview')}>
+                        Proceed to Interview <ArrowRight size={18} />
+                      </button>
+                    ) : (
+                      <button type="button" className={`${btnOutline} mt-6`} onClick={() => setActiveStage('match')}>
+                        Back to Job Details
+                      </button>
+                    )}
+                  </div>
                 ) : !quizData ? (
-                    <div className="quiz-start-view glass-panel text-center p-5">
-                        <BookOpen size={64} className="text-accent mb-3" />
-                        <h2>Technical Assessment</h2>
-                        <p>6 Adaptive questions. 10 seconds each. One shot.</p>
-                        <button className={`btn btn-primary btn-lg mt-4 ${isQuizLoading ? 'loading' : ''}`} onClick={startQuiz}>
-                            {isQuizLoading ? "Preparing Quiz..." : "Start Assessment Now"}
-                        </button>
-                    </div>
+                  <div className={`${glass} p-8 text-center sm:p-10`}>
+                    <BookOpen size={64} className="mx-auto text-orange-500" />
+                    <h2 className="mt-4 text-2xl font-black text-slate-900">Technical Assessment</h2>
+                    <p className="mt-2 text-slate-600">6 Adaptive questions. 10 seconds each. One shot.</p>
+                    <button
+                      type="button"
+                      className={`${btnPrimary} mt-6 px-8 py-4 text-lg ${isQuizLoading ? 'opacity-70' : ''}`}
+                      onClick={startQuiz}
+                      disabled={isQuizLoading}
+                    >
+                      {isQuizLoading ? 'Preparing Quiz...' : 'Start Assessment Now'}
+                    </button>
+                  </div>
                 ) : quizStep === 'screening' && screeningQuestions.length > 0 ? (
-                    <div className="quiz-card glass-panel text-center p-5 animate-fade-in">
-                        <div className="step-badge mb-3">Requirement {currentScreeningIndex + 1}/{screeningQuestions.length}</div>
-                        <h4 className="text-accent mb-2 uppercase text-xs tracking-widest">{screeningQuestions[currentScreeningIndex].category}</h4>
-                        <h2>{screeningQuestions[currentScreeningIndex].question}</h2>
-                        <div className="flex gap-4 justify-center mt-6">
-                            <button className="btn btn-success px-8" onClick={() => handleScreeningResponse('Yes')}>Yes, I Agree</button>
-                            <button className="btn btn-success px-8" onClick={() => handleScreeningResponse('No')}>No</button>
-                        </div>
+                  <div className={`${glass} p-8 text-center sm:p-10`}>
+                    <div className="mb-4 inline-block rounded-full bg-slate-100 px-4 py-1 text-xs font-bold text-slate-600">
+                      Requirement {currentScreeningIndex + 1}/{screeningQuestions.length}
                     </div>
+                    <h4 className="mb-2 text-xs font-bold uppercase tracking-widest text-orange-500">
+                      {screeningQuestions[currentScreeningIndex].category}
+                    </h4>
+                    <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">{screeningQuestions[currentScreeningIndex].question}</h2>
+                    <div className="mt-8 flex flex-wrap justify-center gap-4">
+                      <button type="button" className={`${btnSuccess} px-8`} onClick={() => handleScreeningResponse('Yes')}>
+                        Yes, I Agree
+                      </button>
+                      <button type="button" className={`${btnOutline} px-8`} onClick={() => handleScreeningResponse('No')}>
+                        No
+                      </button>
+                    </div>
+                  </div>
                 ) : quizStep === 'mcq' ? (
-                    <div className="quiz-card glass-panel">
-                        <div className="quiz-header">
-                            <span className="q-progress">Question {answers.length + 1} of 6</span>
-                            <div className="timer-pill">
-                                <Clock size={16} />
-                                <span className={timer < 4 ? 'text-red' : ''}>{timer}s</span>
-                            </div>
-                        </div>
-                        <div className="timer-line">
-                            <div className="timer-fill" style={{width: `${(timer/10)*100}%`}}></div>
-                        </div>
-                        <h2 className="q-text mt-4">{adaptiveQuestions[currentQuestionIndex].question}</h2>
-                        <div className="options-stack mt-4">
-                            {adaptiveQuestions[currentQuestionIndex].options.map((opt, idx) => (
-                                <button key={idx} className="option-row" onClick={() => handleAnswer(opt.charAt(0))}>
-                                    {opt}
-                                </button>
-                            ))}
-                        </div>
+                  <div className={`${glass} p-8 sm:p-10`}>
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <span className="text-sm font-bold text-slate-600">Question {answers.length + 1} of 6</span>
+                      <div className="flex items-center gap-2 font-bold text-slate-800">
+                        <Clock size={16} />
+                        <span className={timer < 4 ? 'text-red-600' : ''}>{timer}s</span>
+                      </div>
                     </div>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-orange-400 to-[#ff4d00] transition-all"
+                        style={{ width: `${(timer / 10) * 100}%` }}
+                      />
+                    </div>
+                    <h2 className="mt-8 text-xl font-bold text-slate-900">{adaptiveQuestions[currentQuestionIndex].question}</h2>
+                    <div className="mt-6 flex flex-col gap-3">
+                      {adaptiveQuestions[currentQuestionIndex].options.map((opt, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          className="rounded-xl border-2 border-slate-100 bg-slate-50 px-4 py-4 text-left text-sm font-semibold text-slate-800 transition hover:border-orange-300 hover:bg-white"
+                          onClick={() => handleAnswer(opt.charAt(0))}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ) : (
-                     <div className="animate-fade-in">
-                        <DetailedQuizReport quizAttempt={{ score: Math.round((quizScore/6)*100), passed: quizScore >= 5, answers: answers }} />
-                        
-                        <div className="actions mt-6 flex justify-center gap-4">
-                            {quizScore >= 5 ? (
-                                <button className="btn btn-primary btn-lg" onClick={() => setActiveStage('interview')}>
-                                    Proceed to Interview <ArrowRight size={18} />
-                                </button>
-                            ) : (
-                                <button className="btn btn-outline" onClick={() => setActiveStage('match')}>Back to Job Matcher</button>
-                            )}
-                        </div>
+                  <div>
+                    <DetailedQuizReport
+                      quizAttempt={{ score: Math.round((quizScore / 6) * 100), passed: quizScore >= 5, answers: answers }}
+                    />
+                    <div className="mt-8 flex justify-center gap-4">
+                      {quizScore >= 5 ? (
+                        <button type="button" className={`${btnPrimary} px-8 py-4 text-lg`} onClick={() => setActiveStage('interview')}>
+                          Proceed to Interview <ArrowRight size={18} />
+                        </button>
+                      ) : (
+                        <button type="button" className={btnOutline} onClick={() => setActiveStage('match')}>
+                          Back to Job Matcher
+                        </button>
+                      )}
                     </div>
+                  </div>
                 )}
               </div>
             )}
 
             {activeStage === 'interview' && (
-              <div className="interview-stage animate-fade-in">
-                <div className="interview-card glass-panel text-center p-5">
-                    <Briefcase size={64} className="text-success mb-3" />
-                    <h2>Final Stage: AI Interview</h2>
-                    <p>You have cleared all technical hurdles. A real-time AI agent is ready to interview you.</p>
-                    <button className="btn btn-success btn-lg mt-4" onClick={() => navigate('/interview')}>
-                        Start AI Interview Round
-                    </button>
-                </div>
+              <div className={`${glass} p-8 text-center sm:p-10`}>
+                <Briefcase size={64} className="mx-auto text-emerald-500" />
+                <h2 className="mt-4 text-2xl font-black text-slate-900">Final Stage: AI Interview</h2>
+                <p className="mt-2 text-slate-600">
+                  You have cleared all technical hurdles. A real-time AI agent is ready to interview you.
+                </p>
+                <button type="button" className={`${btnSuccess} mt-6 px-8 py-4 text-lg`} onClick={() => navigate('/interview')}>
+                  Start AI Interview Round
+                </button>
               </div>
             )}
           </div>

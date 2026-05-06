@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import ATSReportPDF from './ATSReportPDF';
-import './DetailedATSReport.css';
 
 /* ── helpers ── */
 const MatchGauge = ({ score }) => {
@@ -23,22 +22,35 @@ const MatchGauge = ({ score }) => {
   );
 };
 
+const badgeStyles = {
+  important: 'bg-amber-100 text-amber-900',
+  high: 'bg-red-100 text-red-900',
+  medium: 'bg-yellow-100 text-yellow-900',
+  pass: 'bg-emerald-100 text-emerald-800',
+};
+
 const StatusIcon = ({ status }) => {
-  if (status === 'pass') return <span className="si si-pass">✓</span>;
-  if (status === 'fail') return <span className="si si-fail">✕</span>;
-  return <span className="si si-warn">⚠</span>;
+  const base =
+    'mt-px inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-extrabold';
+  if (status === 'pass') return <span className={`${base} bg-emerald-100 text-emerald-700`}>✓</span>;
+  if (status === 'fail') return <span className={`${base} bg-red-100 text-red-700`}>✕</span>;
+  return <span className={`${base} bg-yellow-100 text-yellow-800`}>⚠</span>;
 };
 
 const Badge = ({ text, type }) => (
-  <span className={`jb-badge jb-badge--${type}`}>{text}</span>
+  <span
+    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-wider ${badgeStyles[type] || badgeStyles.medium}`}
+  >
+    {text}
+  </span>
 );
 
-const SectionRow = ({ label, status, description, action }) => (
-  <div className={`jr-row jr-row--${status}`}>
+const SectionRow = ({ status, description, action }) => (
+  <div className="flex items-start gap-2.5 border-b border-slate-100 px-4 py-2.5 text-[0.88rem] leading-relaxed last:border-b-0">
     <StatusIcon status={status} />
-    <div className="jr-row__body">
-      <span className="jr-row__desc">{description}</span>
-      {action && <a className="jr-row__action">{action}</a>}
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="text-slate-700">{description}</span>
+      {action && <span className="cursor-pointer text-[0.8rem] font-semibold text-blue-600 underline">{action}</span>}
     </div>
   </div>
 );
@@ -49,10 +61,10 @@ const DetailedATSReport = ({ report }) => {
 
   if (!report?.overall) {
     return (
-      <div className="jr-empty">
-        <span style={{ fontSize: 40 }}>⚠️</span>
-        <h3>Report Unavailable</h3>
-        <p>Please re-run the ATS audit to see results.</p>
+      <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-slate-500">
+        <span className="text-4xl">⚠️</span>
+        <h3 className="text-lg font-bold text-slate-900">Report Unavailable</h3>
+        <p className="text-sm">Please re-run the ATS audit to see results.</p>
       </div>
     );
   }
@@ -161,44 +173,44 @@ const DetailedATSReport = ({ report }) => {
       : 'Your education information is missing or does not match JD requirements.';
 
     return (
-      <div className="jr-section animate-in">
-        <div className="jr-section__head">
-          <h2>Searchability</h2>
+      <div className="max-w-3xl animate-[fadeInUp_0.3s_ease_forwards]">
+        <div className="mb-2.5 flex items-center gap-3">
+          <h2 className="m-0 text-[1.6rem] font-extrabold text-slate-900">Searchability</h2>
           <Badge text="IMPORTANT" type="important" />
         </div>
-        <p className="jr-section__lead">An ATS is used by 90%+ of companies to search and manage resumes. Below is how well your resume appears in an ATS search.</p>
-        <p className="jr-section__tip"><strong>Tip:</strong> Fix the red ✕ items to ensure your resume is easily searchable by recruiters and parsed correctly.</p>
+        <p className="mb-1.5 text-[0.92rem] leading-relaxed text-slate-600">An ATS is used by 90%+ of companies to search and manage resumes. Below is how well your resume appears in an ATS search.</p>
+        <p className="mb-5 text-[0.85rem] text-slate-500"><strong>Tip:</strong> Fix the red ✕ items to ensure your resume is easily searchable by recruiters and parsed correctly.</p>
 
-        <div className="jr-card">
-          <div className="jr-group-label">Contact Information</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Contact Information</div>
           {contactRows.map((r, i) => <SectionRow key={i} status={r.ok ? 'pass' : 'fail'} description={r.desc} />)}
         </div>
 
-        <div className="jr-card">
-          <div className="jr-group-label">Summary</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Summary</div>
           <SectionRow status={hasSummary ? 'pass' : 'fail'} description={summaryDesc} />
         </div>
 
-        <div className="jr-card">
-          <div className="jr-group-label">Section Headings</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Section Headings</div>
           {sectionRows.map((r, i) => <SectionRow key={i} status={r.ok ? 'pass' : 'fail'} description={r.desc} />)}
         </div>
 
-        <div className="jr-card">
-          <div className="jr-group-label">Job Title Match</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Job Title Match</div>
           <SectionRow 
             status={titleMatch ? (titleMatch.match_level === 'exact' ? 'pass' : (titleMatch.match_level === 'partial' ? 'warn' : 'fail')) : (jobTitleOk ? 'pass' : 'fail')} 
             description={jobTitleDesc}
             action={jobTitleFix} />
         </div>
 
-        <div className="jr-card">
-          <div className="jr-group-label">Date Formatting</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Date Formatting</div>
           <SectionRow status={dateFormOk ? 'pass' : 'warn'} description={dateDesc} />
         </div>
 
-        <div className="jr-card">
-          <div className="jr-group-label">Education Match</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Education Match</div>
           <SectionRow status={eduMatchOk ? 'pass' : 'warn'} description={eduDesc}
             action={!eduMatchOk ? 'Update required education level' : null} />
         </div>
@@ -218,34 +230,47 @@ const DetailedATSReport = ({ report }) => {
     }
     
     return (
-      <div className="jr-section animate-in">
-        <div className="jr-section__head">
-          <h2>Hard Skills & Keywords</h2>
+      <div className="max-w-3xl animate-[fadeInUp_0.3s_ease_forwards]">
+        <div className="mb-2.5 flex items-center gap-3">
+          <h2 className="m-0 text-[1.6rem] font-extrabold text-slate-900">Hard Skills & Keywords</h2>
           <Badge text="HIGH SCORE IMPACT" type="high" />
         </div>
-        <p className="jr-section__lead">Hard skills enable you to perform job-specific duties. We check frequency and exact matches.</p>
+        <p className="mb-1.5 text-[0.92rem] leading-relaxed text-slate-600">Hard skills enable you to perform job-specific duties. We check frequency and exact matches.</p>
         
         {tableRows.length === 0 ? (
-          <div className="jr-empty-state">No skills data available for this evaluation.</div>
+          <div className="px-6 py-8 text-center text-[0.9rem] text-slate-400">No skills data available for this evaluation.</div>
         ) : (
-          <div className="jr-card jr-card--table">
-            <table className="jr-skills-table">
+          <div className="mb-4 overflow-hidden overflow-x-auto rounded-[10px] border border-slate-200">
+            <table className="w-full border-collapse text-[0.88rem]">
               <thead>
-                <tr>
-                  <th>Skill</th>
-                  <th className="center">Resume Count</th>
-                  <th className="center">JD Count</th>
+                <tr className="bg-slate-50">
+                  <th className="border-b border-slate-200 px-4 py-2.5 text-left text-[0.78rem] font-bold uppercase tracking-wider text-slate-500">
+                    Skill
+                  </th>
+                  <th className="border-b border-slate-200 px-4 py-2.5 text-center text-[0.78rem] font-bold uppercase tracking-wider text-slate-500">
+                    Resume Count
+                  </th>
+                  <th className="border-b border-slate-200 px-4 py-2.5 text-center text-[0.78rem] font-bold uppercase tracking-wider text-slate-500">
+                    JD Count
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {tableRows.map((s, i) => (
-                  <tr key={i} className={s.resume === 0 ? 'missing-row' : ''}>
-                    <td>{s.skill}</td>
-                    <td className="center">
-                      <span className={`skill-count ${s.resume === 0 ? 'skill-count--zero' : ''}`}>{s.resume}</span>
+                  <tr
+                    key={i}
+                    className={s.resume === 0 ? '[&_td:first-child]:font-semibold [&_td:first-child]:text-red-700' : ''}
+                  >
+                    <td className="border-b border-slate-100 px-4 py-2.5 text-slate-700">{s.skill}</td>
+                    <td className="border-b border-slate-100 px-4 py-2.5 text-center text-slate-700">
+                      <span
+                        className={`inline-block min-w-[1.5rem] text-center text-sm font-semibold ${s.resume === 0 ? 'text-red-500' : 'text-slate-900'}`}
+                      >
+                        {s.resume}
+                      </span>
                     </td>
-                    <td className="center">
-                      <span className="skill-count">{s.jd}</span>
+                    <td className="border-b border-slate-100 px-4 py-2.5 text-center text-slate-700">
+                      <span className="inline-block min-w-[1.5rem] text-center text-sm font-semibold text-slate-900">{s.jd}</span>
                     </td>
                   </tr>
                 ))}
@@ -255,8 +280,8 @@ const DetailedATSReport = ({ report }) => {
         )}
 
         {missingSugs && missingSugs.length > 0 && (
-          <div className="jr-card" style={{ marginTop: '20px' }}>
-            <div className="jr-group-label" style={{ background: '#fef2f2', color: '#991b1b', borderBottomColor: '#fecaca' }}>Missing Keyword Action Plan</div>
+          <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200" style={{ marginTop: '20px' }}>
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600" style={{ background: '#fef2f2', color: '#991b1b', borderBottomColor: '#fecaca' }}>Missing Keyword Action Plan</div>
             {missingSugs.map((sug, i) => (
               <SectionRow key={i} status="fail" description={<strong>Missing: {sug.missing}</strong>} action={sug.suggested_addition} />
             ))}
@@ -264,8 +289,8 @@ const DetailedATSReport = ({ report }) => {
         )}
 
         {jdGapMatrix && jdGapMatrix.length > 0 && (
-          <div className="jr-card" style={{ marginTop: '20px' }}>
-            <div className="jr-group-label">JD Gap Analysis</div>
+          <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200" style={{ marginTop: '20px' }}>
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">JD Gap Analysis</div>
             {jdGapMatrix.map((gap, i) => (
               <SectionRow key={i} status={gap.gap_severity === 'none' ? 'pass' : (gap.gap_severity === 'high' ? 'fail' : 'warn')} description={<strong>Requirement: {gap.requirement}</strong>} action={`Evidence: ${gap.resume_evidence}`} />
             ))}
@@ -276,29 +301,49 @@ const DetailedATSReport = ({ report }) => {
   };
 
   const renderSoftSkills = () => (
-    <div className="jr-section animate-in">
-      <div className="jr-section__head">
-        <h2>Soft Skills</h2>
+    <div className="max-w-3xl animate-[fadeInUp_0.3s_ease_forwards]">
+      <div className="mb-2.5 flex items-center gap-3">
+        <h2 className="m-0 text-[1.6rem] font-extrabold text-slate-900">Soft Skills</h2>
         <Badge text="MEDIUM SCORE IMPACT" type="medium" />
       </div>
-      <p className="jr-section__lead">Soft skills are traits and abilities not unique to any one job — they're part of your personality and can be demonstrated in how you write your experience bullets.</p>
-      <p className="jr-section__tip"><strong>Tip:</strong> Prioritize hard skills to get interviews, then showcase soft skills in the interview to get the job.</p>
+      <p className="mb-1.5 text-[0.92rem] leading-relaxed text-slate-600">Soft skills are traits and abilities not unique to any one job — they're part of your personality and can be demonstrated in how you write your experience bullets.</p>
+      <p className="mb-5 text-[0.85rem] text-slate-500"><strong>Tip:</strong> Prioritize hard skills to get interviews, then showcase soft skills in the interview to get the job.</p>
 
-      <div className="jr-card">
+      <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
         {softSkillsMatched.length === 0 ? (
-          <div className="jr-no-match">
-            <span className="jr-no-match__icon">ℹ</span>
+          <div className="flex items-start gap-3 p-4 text-[0.88rem] leading-relaxed text-slate-600">
+            <span className="mt-px inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-sky-100 text-[0.8rem] font-extrabold text-sky-700">ℹ</span>
             <div>
               <strong>No matching soft skills</strong>
               <p>We did not find any matching soft skills in your resume that are included in the job description. We recommend you update your resume and rescan.</p>
             </div>
           </div>
         ) : (
-          <table className="jr-skills-table">
-            <thead><tr><th>Skill</th><th className="center">Resume</th><th className="center">Job Description</th></tr></thead>
+          <table className="w-full border-collapse text-[0.88rem]">
+            <thead>
+              <tr className="bg-slate-50">
+                <th className="border-b border-slate-200 px-4 py-2.5 text-left text-[0.78rem] font-bold uppercase tracking-wider text-slate-500">
+                  Skill
+                </th>
+                <th className="border-b border-slate-200 px-4 py-2.5 text-center text-[0.78rem] font-bold uppercase tracking-wider text-slate-500">
+                  Resume
+                </th>
+                <th className="border-b border-slate-200 px-4 py-2.5 text-center text-[0.78rem] font-bold uppercase tracking-wider text-slate-500">
+                  Job Description
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {softSkillsMatched.map((s, i) => (
-                <tr key={i}><td>{typeof s === 'string' ? s : s.term || s}</td><td className="center"><span className="skill-count">1</span></td><td className="center"><span className="skill-count">1</span></td></tr>
+                <tr key={i}>
+                  <td className="border-b border-slate-100 px-4 py-2.5 text-slate-700">{typeof s === 'string' ? s : s.term || s}</td>
+                  <td className="border-b border-slate-100 px-4 py-2.5 text-center">
+                    <span className="inline-block min-w-[1.5rem] text-center text-sm font-semibold text-slate-900">1</span>
+                  </td>
+                  <td className="border-b border-slate-100 px-4 py-2.5 text-center">
+                    <span className="inline-block min-w-[1.5rem] text-center text-sm font-semibold text-slate-900">1</span>
+                  </td>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -347,17 +392,17 @@ const DetailedATSReport = ({ report }) => {
       },
     ];
     return (
-      <div className="jr-section animate-in">
-        <div className="jr-section__head">
-          <h2>Recruiter Tips & Intelligence</h2>
+      <div className="max-w-3xl animate-[fadeInUp_0.3s_ease_forwards]">
+        <div className="mb-2.5 flex items-center gap-3">
+          <h2 className="m-0 text-[1.6rem] font-extrabold text-slate-900">Recruiter Tips & Intelligence</h2>
           <Badge text="IMPORTANT" type="important" />
         </div>
-        <p className="jr-section__lead">These checks highlight what human recruiters look for beyond keywords — readability, results, and trajectory.</p>
+        <p className="mb-1.5 text-[0.92rem] leading-relaxed text-slate-600">These checks highlight what human recruiters look for beyond keywords — readability, results, and trajectory.</p>
         
         {/* New Intelligence Flags */}
         {(expAuth?.mismatch_detected || overQual?.detected) && (
-          <div className="jr-card" style={{ border: '1px solid #fcd34d', background: '#fffbeb' }}>
-            <div className="jr-group-label" style={{ background: '#fef3c7', color: '#92400e', borderBottom: '1px solid #fde68a' }}>Recruiter Flags</div>
+          <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200" style={{ border: '1px solid #fcd34d', background: '#fffbeb' }}>
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600" style={{ background: '#fef3c7', color: '#92400e', borderBottom: '1px solid #fde68a' }}>Recruiter Flags</div>
             {expAuth?.mismatch_detected && (
               <SectionRow status="warn" description={<strong>Experience Mismatch:</strong>} action={expAuth.note} />
             )}
@@ -368,8 +413,8 @@ const DetailedATSReport = ({ report }) => {
         )}
 
         {aiDetection && (
-          <div className="jr-card">
-            <div className="jr-group-label">AI Writing Detection</div>
+          <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">AI Writing Detection</div>
             <SectionRow status={aiDetection.ai_likelihood === 'low' ? 'pass' : 'warn'} description={`AI Likelihood: ${aiDetection.ai_likelihood.toUpperCase()}`} action={aiDetection.recommendation} />
             {aiDetection.human_signals && aiDetection.human_signals.length > 0 && (
               <div style={{ marginTop: '8px', fontSize: '14px', color: '#64748b', paddingLeft: '32px' }}>
@@ -379,20 +424,23 @@ const DetailedATSReport = ({ report }) => {
           </div>
         )}
 
-        <div className="jr-card">
-          <div className="jr-group-label">Standard Checks</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Standard Checks</div>
           {rows.map((r, i) => (
-            <div key={i} className={`jr-rec-row jr-row--${r.status}`}>
-              <div className="jr-rec-row__label">{r.label}</div>
+            <div
+              key={i}
+              className="flex flex-col gap-2 border-b border-slate-100 px-4 py-3 text-[0.88rem] leading-relaxed last:border-b-0 sm:flex-row sm:items-start sm:gap-3"
+            >
+              <div className="shrink-0 text-[0.85rem] font-bold text-slate-900 sm:w-[140px]">{r.label}</div>
               <StatusIcon status={r.status} />
-              <div className="jr-rec-row__desc">{r.desc}</div>
+              <div className="min-w-0 flex-1 text-slate-600">{r.desc}</div>
             </div>
           ))}
         </div>
 
         {impactSentences && impactSentences.length > 0 && (
-          <div className="jr-card">
-            <div className="jr-group-label">Sentence-Level Impact Score</div>
+          <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Sentence-Level Impact Score</div>
             {impactSentences.map((imp, i) => (
               <SectionRow key={i} status={imp.impact_level === 'high' ? 'pass' : (imp.impact_level === 'low' ? 'fail' : 'warn')} description={`"${imp.bullet}"`} action={imp.reason} />
             ))}
@@ -410,17 +458,17 @@ const DetailedATSReport = ({ report }) => {
       { label: 'Page Setup', issues: pageIssues,   generic: ['Use standard US Letter or A4 page size.', 'Keep margins between 0.5" and 1".', 'Resume should be 1-2 pages.', 'Use PDF format for submission unless otherwise stated.'] },
     ];
     return (
-      <div className="jr-section animate-in">
-        <div className="jr-section__head">
-          <h2>Formatting</h2>
+      <div className="max-w-3xl animate-[fadeInUp_0.3s_ease_forwards]">
+        <div className="mb-2.5 flex items-center gap-3">
+          <h2 className="m-0 text-[1.6rem] font-extrabold text-slate-900">Formatting</h2>
         </div>
-        <p className="jr-section__lead">Proper formatting ensures your resume renders correctly in ATS systems and looks professional to human reviewers.</p>
+        <p className="mb-1.5 text-[0.92rem] leading-relaxed text-slate-600">Proper formatting ensures your resume renders correctly in ATS systems and looks professional to human reviewers.</p>
         {fmtSections.map((s, i) => {
           const texts = issueText(s.issues).length > 0 ? issueText(s.issues) : s.generic;
           const hasRealIssues = s.issues.length > 0;
           return (
-            <div key={i} className="jr-card">
-              <div className="jr-group-label">{s.label}</div>
+            <div key={i} className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+              <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">{s.label}</div>
               {texts.map((t, j) => (
                 <SectionRow key={j} status={hasRealIssues && j === 0 ? 'fail' : 'pass'} description={t} />
               ))}
@@ -432,16 +480,16 @@ const DetailedATSReport = ({ report }) => {
   };
 
   const renderInterview = () => (
-    <div className="jr-section animate-in">
-      <div className="jr-section__head">
-        <h2>Interview Prep</h2>
+    <div className="max-w-3xl animate-[fadeInUp_0.3s_ease_forwards]">
+      <div className="mb-2.5 flex items-center gap-3">
+        <h2 className="m-0 text-[1.6rem] font-extrabold text-slate-900">Interview Prep</h2>
         <Badge text="PREPARATION" type="medium" />
       </div>
-      <p className="jr-section__lead">Based on your resume and the JD, here is how the recruiter perceives you and the difficult questions they might ask.</p>
+      <p className="mb-1.5 text-[0.92rem] leading-relaxed text-slate-600">Based on your resume and the JD, here is how the recruiter perceives you and the difficult questions they might ask.</p>
 
       {recruiterPersona && (
-        <div className="jr-card">
-          <div className="jr-group-label">Recruiter Persona (Snap Verdict)</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Recruiter Persona (Snap Verdict)</div>
           <div style={{ padding: '12px 16px', fontSize: '15px', color: '#334155' }}>
             <p style={{ margin: '0 0 8px 0' }}><strong>Time to decision:</strong> {recruiterPersona.time_to_decision}</p>
             <p style={{ margin: '0 0 8px 0' }}><strong>First thing noticed:</strong> {recruiterPersona.first_thing_noticed}</p>
@@ -453,8 +501,8 @@ const DetailedATSReport = ({ report }) => {
       )}
 
       {interviewQuestions.length > 0 && (
-        <div className="jr-card">
-          <div className="jr-group-label">Interview Risk Questions</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Interview Risk Questions</div>
           {interviewQuestions.map((q, i) => (
             <div key={i} style={{ padding: '16px', borderBottom: '1px solid #e2e8f0' }}>
               <strong style={{ display: 'block', color: '#1e293b', marginBottom: '8px' }}>Q: {q.question}</strong>
@@ -468,16 +516,16 @@ const DetailedATSReport = ({ report }) => {
   );
 
   const renderAssets = () => (
-    <div className="jr-section animate-in">
-      <div className="jr-section__head">
-        <h2>Assets & Fixes</h2>
+    <div className="max-w-3xl animate-[fadeInUp_0.3s_ease_forwards]">
+      <div className="mb-2.5 flex items-center gap-3">
+        <h2 className="m-0 text-[1.6rem] font-extrabold text-slate-900">Assets & Fixes</h2>
         <Badge text="RESOURCES" type="pass" />
       </div>
-      <p className="jr-section__lead">Use these AI-generated assets to quickly update your application materials.</p>
+      <p className="mb-1.5 text-[0.92rem] leading-relaxed text-slate-600">Use these AI-generated assets to quickly update your application materials.</p>
 
       {rewrittenSummary && (
-        <div className="jr-card">
-          <div className="jr-group-label">Optimized Resume Summary</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Optimized Resume Summary</div>
           <div style={{ padding: '16px', fontSize: '15px', color: '#334155', lineHeight: '1.6' }}>
             {rewrittenSummary}
           </div>
@@ -485,8 +533,8 @@ const DetailedATSReport = ({ report }) => {
       )}
 
       {coverLetter && (
-        <div className="jr-card">
-          <div className="jr-group-label">Cover Letter Skeleton</div>
+        <div className="mb-4 overflow-hidden rounded-[10px] border border-slate-200">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[0.8rem] font-bold tracking-wide text-slate-600">Cover Letter Skeleton</div>
           <div style={{ padding: '16px', fontSize: '15px', color: '#334155', lineHeight: '1.6' }}>
             <p style={{ marginBottom: '12px' }}>{coverLetter.opening}</p>
             <p style={{ marginBottom: '12px' }}>{coverLetter.body}</p>
@@ -507,25 +555,27 @@ const DetailedATSReport = ({ report }) => {
     assets:        renderAssets,
   };
 
+  const downloadBtn =
+    'inline-flex items-center gap-2 rounded-lg border border-blue-600 bg-white px-4 py-2 text-sm font-semibold text-blue-600 shadow-sm transition hover:-translate-y-px hover:bg-blue-600 hover:text-white disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500';
+
   return (
-    <div className="jr-wrap">
-      {/* Download Action Bar */}
-      <div className="jr-actions-bar">
-        <PDFDownloadLink 
-          document={<ATSReportPDF report={report} />} 
+    <div className="relative flex min-h-[600px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white font-sans text-slate-800 shadow-[0_4px_24px_rgba(0,0,0,0.07)] lg:flex-row">
+      <div className="absolute right-3 top-3 z-[100] sm:right-5 sm:top-3">
+        <PDFDownloadLink
+          document={<ATSReportPDF report={report} />}
           fileName={`${titleMatch?.resume_title || 'Resume'}_ATS_Audit.pdf`}
-          className="jr-pdf-link"
+          className="inline-block no-underline"
         >
           {({ loading }) => (
-            <button className="jr-download-btn" disabled={loading}>
+            <button type="button" className={downloadBtn} disabled={loading}>
               {loading ? (
                 <>
-                  <span className="jr-spinner"></span>
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600" />
                   Generating PDF...
                 </>
               ) : (
                 <>
-                  <span className="jr-btn-icon">📄</span>
+                  <span className="text-base">📄</span>
                   Download Full Report
                 </>
               )}
@@ -534,35 +584,45 @@ const DetailedATSReport = ({ report }) => {
         </PDFDownloadLink>
       </div>
 
-      {/* Left Panel */}
-      <aside className="jr-left">
-        <div className="jr-gauge-box">
-          <div className="jr-gauge-label">Match Rate</div>
+      <aside className="flex w-full shrink-0 flex-col items-center border-b border-slate-200 bg-slate-50 px-2.5 pb-4 pt-6 lg:w-[220px] lg:border-b-0 lg:border-r">
+        <div className="mb-5 flex flex-col items-center gap-1.5">
+          <div className="text-[0.78rem] font-bold uppercase tracking-wider text-slate-500">Match Rate</div>
           <MatchGauge score={score} />
         </div>
 
-        <nav className="jr-nav">
-          {navItems.map(n => (
-            <button key={n.id}
-              className={`jr-nav__item ${activeSection === n.id ? 'active' : ''}`}
-              onClick={() => setActiveSection(n.id)}>
-              <div className="jr-nav__track">
-                <span className="jr-nav__name">{n.label}</span>
-                {n.issues > 0 && <span className="jr-nav__issues">{n.issues} {n.issues === 1 ? 'issue' : 'issues'} to fix</span>}
+        <nav className="flex w-full flex-col gap-0.5 px-2.5 pb-2 lg:px-2.5">
+          {navItems.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              className={`w-full cursor-pointer rounded-lg border-0 px-2.5 py-2.5 text-left transition-colors hover:bg-blue-50 ${
+                activeSection === n.id ? 'bg-blue-50' : 'bg-transparent'
+              }`}
+              onClick={() => setActiveSection(n.id)}
+            >
+              <div className="mb-1 flex items-baseline justify-between gap-2">
+                <span className="text-[0.78rem] font-bold text-slate-900">{n.label}</span>
+                {n.issues > 0 && (
+                  <span className="text-[0.68rem] font-semibold text-red-500">
+                    {n.issues} {n.issues === 1 ? 'issue' : 'issues'} to fix
+                  </span>
+                )}
               </div>
-              <div className="jr-nav__bar">
-                <div className="jr-nav__fill" style={{
-                  width: `${Math.max(10, 100 - n.issues * 15)}%`,
-                  background: n.issues === 0 ? '#22c55e' : n.issues <= 2 ? '#3b82f6' : '#f59e0b'
-                }} />
+              <div className="h-1 overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full transition-[width] duration-500 ease-out"
+                  style={{
+                    width: `${Math.max(10, 100 - n.issues * 15)}%`,
+                    background: n.issues === 0 ? '#22c55e' : n.issues <= 2 ? '#3b82f6' : '#f59e0b',
+                  }}
+                />
               </div>
             </button>
           ))}
         </nav>
       </aside>
 
-      {/* Right Content */}
-      <main className="jr-main">
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-9 sm:py-8">
         {(sectionMap[activeSection] || renderSearchability)()}
       </main>
     </div>
