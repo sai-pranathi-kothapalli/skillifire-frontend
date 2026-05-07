@@ -1,0 +1,447 @@
+.report-page-wrapper {
+  background-color: #f8fafc;
+  min-height: 100vh;
+  padding: 40px 20px;
+}
+
+.report-page {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* Loading container */
+.report-loading-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background-color: #f8fafc;
+}
+
+.report-spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid #cbd5e1;
+  border-top-color: #3b82f6; /* Premium Brand Blue */
+  border-radius: 50%;
+  animation: report-spin 1s linear infinite;
+}
+
+@keyframes report-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-text {
+  margin-top: 16px;
+  font-size: 16px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* State containers (pending, not booked, error) */
+.report-state-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background-color: #f8fafc;
+  padding: 20px;
+}
+
+.pending-card,
+.not-booked-card {
+  max-width: 500px;
+  width: 100%;
+  text-align: center;
+  padding: 48px 32px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+}
+
+.state-icon {
+  font-size: 64px;
+  margin-bottom: 24px;
+}
+
+.animated-bounce {
+  animation: bounce 2s infinite;
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.pending-card h2,
+.not-booked-card h2 {
+  font-size: 24px;
+  color: #1e293b;
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+
+.pending-card p,
+.not-booked-card p {
+  font-size: 15px;
+  color: #64748b;
+  line-height: 1.6;
+  margin-bottom: 32px;
+}
+
+.error-text {
+  color: #ef4444;
+  font-weight: 500;
+}
+
+.state-actions {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+
+/* HEADER CARD */
+.report-header-card {
+  background: white;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.01);
+  margin-bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-left: 6px solid #3b82f6;
+}
+
+.badge-completed {
+  display: inline-block;
+  background-color: #dcfce7;
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  margin-bottom: 12px;
+}
+
+.header-info h2 {
+  font-size: 26px;
+  color: #1e293b;
+  font-weight: 700;
+  margin: 0 0 12px 0;
+}
+
+.candidate-meta,
+.date-meta {
+  font-size: 14px;
+  color: #475569;
+  margin: 4px 0;
+}
+
+.overall-score-section {
+  text-align: right;
+  min-width: 150px;
+}
+
+.score-label {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #64748b;
+  letter-spacing: 0.05em;
+  margin: 0 0 4px 0;
+}
+
+.overall-score {
+  font-size: 54px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.score-denominator {
+  font-size: 18px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-left: 2px;
+}
+
+/* SCORE BREAKDOWN CARD */
+.score-breakdown-card {
+  background: white;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.01);
+  margin-bottom: 24px;
+}
+
+.score-breakdown-card h3,
+.feedback-card h3 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0 0 24px 0;
+}
+
+.metrics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.score-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.score-bar-label {
+  width: 200px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.score-bar-track {
+  flex: 1;
+  height: 10px;
+  background-color: #f1f5f9;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.score-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.score-bar-value {
+  width: 60px;
+  text-align: right;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* STRENGTHS & AREAS FOR IMPROVEMENT CARD */
+.strengths-card {
+  background: white;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.01);
+  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+
+.strengths-column h4,
+.improvements-column h4 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 16px 0;
+}
+
+.strengths-column h4 {
+  color: #16a34a;
+}
+
+.improvements-column h4 {
+  color: #ea580c;
+}
+
+.strengths-column ul,
+.improvements-column ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.strength-item,
+.improvement-item {
+  position: relative;
+  font-size: 14.5px;
+  line-height: 1.6;
+  padding-left: 20px;
+  margin-bottom: 12px;
+}
+
+.strength-item {
+  color: #334155;
+}
+
+.strength-item::before {
+  content: "•";
+  color: #22c55e;
+  font-weight: bold;
+  font-size: 20px;
+  position: absolute;
+  left: 0;
+  top: -2px;
+}
+
+.improvement-item {
+  color: #334155;
+}
+
+.improvement-item::before {
+  content: "•";
+  color: #f97316;
+  font-weight: bold;
+  font-size: 20px;
+  position: absolute;
+  left: 0;
+  top: -2px;
+}
+
+.no-items-text {
+  font-style: italic;
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+/* OVERALL FEEDBACK CARD */
+.feedback-card {
+  background: white;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.01);
+  margin-bottom: 24px;
+}
+
+.feedback-text {
+  font-size: 15px;
+  color: #334155;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+/* ACTION BUTTONS */
+.report-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.rejoin-btn {
+  padding: 14px 28px;
+  background-color: #3b82f6;
+  color: white;
+  font-weight: 600;
+  font-size: 15px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2);
+}
+
+.rejoin-btn:hover {
+  background-color: #2563eb;
+  transform: translateY(-1px);
+}
+
+.back-btn {
+  padding: 14px 28px;
+  background-color: white;
+  color: #475569;
+  font-weight: 600;
+  font-size: 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.back-btn:hover {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+/* View Report Button inside JobDetails success card */
+.view-report-btn {
+  margin-top: 12px;
+  padding: 12px 24px;
+  border: 2px solid #3b82f6;
+  color: #3b82f6;
+  background-color: white;
+  font-weight: 600;
+  font-size: 14.5px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: block;
+  width: 100%;
+}
+
+.view-report-btn:hover {
+  background-color: #eff6ff;
+}
+
+.simulate-btn {
+  padding: 14px 28px;
+  background-color: #22c55e;
+  color: white;
+  font-weight: 600;
+  font-size: 15px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 10px rgba(34, 197, 94, 0.2);
+}
+
+.simulate-btn:hover {
+  background-color: #16a34a;
+  transform: translateY(-1px);
+}
+
+/* Media Queries for Responsive Design */
+@media (max-width: 768px) {
+  .report-header-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+  }
+  
+  .overall-score-section {
+    text-align: left;
+  }
+  
+  .score-bar-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  
+  .score-bar-label {
+    width: 100%;
+  }
+  
+  .score-bar-value {
+    text-align: left;
+    width: auto;
+  }
+  
+  .strengths-card {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  
+  .report-actions {
+    flex-direction: column;
+  }
+  
+  .rejoin-btn, .back-btn {
+    width: 100%;
+    text-align: center;
+  }
+}

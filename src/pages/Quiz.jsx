@@ -16,6 +16,10 @@ const btnSuccess =
   'inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 font-semibold text-white shadow-sm transition hover:bg-emerald-700';
 
 const Quiz = () => {
+  const TOTAL_QUESTIONS = 7;
+  const PASS_PERCENT = 75;
+  const PASS_MIN_SCORE = Math.ceil((TOTAL_QUESTIONS * PASS_PERCENT) / 100);
+
   const navigate = useNavigate();
   const [step, setStep] = useState('selection');
   const [selectedJob, setSelectedJob] = useState(null);
@@ -43,16 +47,15 @@ const Quiz = () => {
       const data = await response.json();
 
       if (data && data.history) {
-        const passedEvaluations = data.history.filter((h) => h.match_score >= 75);
-
-        const jobsWithStatus = await Promise.all(
-          passedEvaluations.map(async (job) => {
-            const statusRes = await fetch(`${API_BASE_URL}/quiz/${userId}/${job.job_id}/status`);
-            const statusData = await statusRes.json();
-            return { ...job, already_attempted: statusData.already_attempted };
-          })
-        );
-
+        const passedEvaluations = data.history.filter(h => (h.ats_report?.match_score || 0) >= 75);
+        
+        // For each passed job, check if already attempted
+        const jobsWithStatus = await Promise.all(passedEvaluations.map(async (job) => {
+          const statusRes = await fetch(`${API_BASE_URL}/quiz/${userId}/${job.job_id}/status`);
+          const statusData = await statusRes.json();
+          return { ...job, already_attempted: statusData.already_attempted };
+        }));
+        
         setUnlockedJobs(jobsWithStatus);
       }
     } catch (error) {
@@ -84,8 +87,14 @@ const Quiz = () => {
     }
   };
 
+  // Stage 2: Prepare the adaptive question pool
   const prepareAdaptivePool = () => {
-    const firstQuestion = quizData.mcqs.find((q) => q.difficulty === 'easy');
+    // In a real adaptive test, we pick the first question (Easy)
+    // and then decide the next one based on correctness.
+    const easyPool = quizData.mcqs.filter(q => q.difficulty === 'easy');
+    const firstQuestion = easyPool.length > 0 
+      ? easyPool[Math.floor(Math.random() * easyPool.length)]
+      : quizData.mcqs[0];
     setAdaptiveQuestions([firstQuestion]);
     setCurrentQuestionIndex(0);
   };
@@ -107,7 +116,6 @@ const Quiz = () => {
   const handleAnswer = (selectedOption) => {
     const currentQ = adaptiveQuestions[currentQuestionIndex];
     const isCorrect = selectedOption === currentQ.correct;
-
     const newAnswers = [
       ...answers,
       {
@@ -121,9 +129,9 @@ const Quiz = () => {
       },
     ];
     setAnswers(newAnswers);
-    if (isCorrect) setScore((prev) => prev + 1);
 
-    if (newAnswers.length < 6) {
+    // Adaptive Selection Logic
+    if (newAnswers.length < TOTAL_QUESTIONS) {
       const nextDiff = getNextDifficulty(isCorrect, currentQ.difficulty);
       const nextQ = getNextQuestionFromPool(nextDiff, newAnswers.map((a) => a.qId));
       setAdaptiveQuestions([...adaptiveQuestions, nextQ]);
@@ -134,7 +142,7 @@ const Quiz = () => {
       const finalScore = newAnswers.filter((a) => a.correct).length;
       setScore(finalScore);
       setStep('result');
-      saveResults(newAnswers.length, finalScore, newAnswers);
+      saveResults(newAnswers);
     }
   };
 
@@ -158,16 +166,23 @@ const Quiz = () => {
     return pool[Math.floor(Math.random() * pool.length)];
   };
 
-  const saveResults = async (total, finalScore, answersPayload) => {
-    const passed = finalScore / total >= 0.75;
+  const saveResults = async (finalAnswers) => {
+    const total = finalAnswers.length;
+    const correctCount = finalAnswers.filter(a => a.correct).length;
+    const scorePercentage = Math.round((correctCount / total) * 100);
+    const passed = scorePercentage >= PASS_PERCENT;
     const userId = sessionStorage.getItem('userId');
+    
+    // Update local score state for the final UI display
+    setScore(correctCount);
 
     const formData = new FormData();
     formData.append('student_id', userId);
     formData.append('job_id', selectedJob.job_id);
-    formData.append('score', Math.round((finalScore / total) * 100));
+    formData.append('score', scorePercentage);
     formData.append('passed', passed);
-    formData.append('answers', JSON.stringify(answersPayload ?? answers));
+    formData.append('answers', JSON.stringify(finalAnswers));
+    formData.append('feedback', passed ? "Passed Technical Assessment" : `Failed: Scored ${correctCount}/${total}. Minimum ${PASS_MIN_SCORE}/${TOTAL_QUESTIONS} required.`);
 
     await fetch(`${API_BASE_URL}/quiz/submit`, {
       method: 'POST',
@@ -182,11 +197,11 @@ const Quiz = () => {
   return (
     <div className="flex min-h-screen bg-slate-50">
       <Sidebar />
-
-      <SuccessModal
-        isOpen={showSuccessModal}
-        onClose={() => setShowSuccessModal(false)}
-        score={Math.round((score / 6) * 100)}
+      
+      <SuccessModal 
+        isOpen={showSuccessModal} 
+        onClose={() => setShowSuccessModal(false)} 
+        score={Math.round((score / TOTAL_QUESTIONS) * 100)} 
         type="quiz"
       />
 
@@ -256,24 +271,16 @@ const Quiz = () => {
         )}
 
         {step === 'mcq' && (
-          <div className="mx-auto max-w-2xl animate-[fadeIn_0.6s_cubic-bezier(0.16,1,0.3,1)_forwards]">
-            <div className={`${glass} p-8`}>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <span className="text-sm font-bold text-slate-600">
-                  Question {answers.length + 1} of 6
-                </span>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-extrabold uppercase ${
-                    adaptiveQuestions[currentQuestionIndex].difficulty === 'easy'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : adaptiveQuestions[currentQuestionIndex].difficulty === 'medium'
-                        ? 'bg-amber-100 text-amber-900'
-                        : 'bg-red-100 text-red-800'
-                  }`}
-                >
-                  {adaptiveQuestions[currentQuestionIndex].difficulty}
-                </span>
-                <div className="flex items-center gap-2 font-bold text-slate-800">
+          <div className="quiz-container mcq-view animate-fade-in">
+            <div className="quiz-card glass-panel">
+              <div className="quiz-header">
+                <div className="quiz-stats">
+                  <span className="q-count">Question {answers.length + 1} of {TOTAL_QUESTIONS}</span>
+                  <span className={`difficulty-badge ${adaptiveQuestions[currentQuestionIndex].difficulty}`}>
+                    {adaptiveQuestions[currentQuestionIndex].difficulty}
+                  </span>
+                </div>
+                <div className="timer-wrapper">
                   <Clock size={18} />
                   <span className={timer < 4 ? 'text-red-600' : ''}>{timer}s</span>
                 </div>
@@ -304,31 +311,32 @@ const Quiz = () => {
         )}
 
         {step === 'result' && (
-          <div className="mx-auto max-w-xl animate-[fadeIn_0.6s_cubic-bezier(0.16,1,0.3,1)_forwards]">
-            <div className={`${glass} p-10 text-center`}>
-              <Trophy size={64} className={`mx-auto ${score >= 5 ? 'text-emerald-500' : 'text-[#ff4d00]'}`} />
-              <h1 className="mt-4 text-3xl font-black text-slate-900">{score >= 5 ? 'Congratulations!' : 'Quiz Completed'}</h1>
-              <div className="mt-4 flex items-baseline justify-center gap-1">
-                <span className={`text-5xl font-black ${score >= 5 ? 'text-emerald-600' : 'text-red-600'}`}>{score}</span>
-                <span className="text-2xl font-bold text-slate-400">/ 6</span>
-              </div>
-              <p className="mt-4 text-slate-600">
-                {score >= 5
-                  ? "Fantastic! You've successfully cleared the technical assessment."
-                  : "Sorry, you couldn't clear the assessment this time. Review your skills and try for other roles."}
-              </p>
-              {score >= 5 ? (
-                <button type="button" className={`${btnPrimary} mt-8 text-lg`} onClick={() => navigate('/interview')}>
-                  Proceed to Interview <ArrowRight size={20} />
-                </button>
-              ) : (
-                <div className="mt-8">
-                  <p className="text-sm text-slate-500">You have used your single attempt for this job.</p>
-                  <button type="button" className={`${btnOutline} mt-4`} onClick={() => navigate('/dashboard')}>
-                    Find Other Jobs
-                  </button>
-                </div>
-              )}
+          <div className="quiz-container result-view animate-fade-in">
+            <div className="quiz-card glass-panel text-center">
+               <Trophy size={64} className={score >= PASS_MIN_SCORE ? 'text-success' : 'text-primary'} />
+               <h1>{score >= PASS_MIN_SCORE ? "Congratulations!" : "Quiz Completed"}</h1>
+               <div className="final-score">
+                  <span className={score >= PASS_MIN_SCORE ? "score-num success" : "score-num failure"}>{score}</span>
+                  <span className="score-total">/ {TOTAL_QUESTIONS}</span>
+               </div>
+               <p className="result-text">
+                  {score >= PASS_MIN_SCORE 
+                    ? "Fantastic! You've successfully cleared the technical assessment." 
+                    : "Sorry, you couldn't clear the assessment this time. Review your skills and try for other roles."}
+               </p>
+               
+               {score >= PASS_MIN_SCORE ? (
+                 <button className="btn btn-primary btn-lg mt-4 btn-icon-text" onClick={() => navigate('/interview')}>
+                    Proceed to Interview <ArrowRight size={20} />
+                 </button>
+               ) : (
+                 <div className="failure-actions mt-4">
+                    <p className="text-muted mb-3">You have used your single attempt for this job.</p>
+                    <button className="btn btn-outline" onClick={() => navigate('/dashboard')}>
+                        Find Other Jobs
+                    </button>
+                 </div>
+               )}
             </div>
           </div>
         )}
