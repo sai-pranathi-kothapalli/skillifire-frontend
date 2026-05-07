@@ -29,6 +29,7 @@ const Auth = () => {
         
         sessionStorage.setItem('userEmail', data.user.email);
         sessionStorage.setItem('userId', data.user.id);
+        sessionStorage.setItem('userName', data.user.user_metadata?.full_name || data.user.email.split('@')[0]);
         sessionStorage.removeItem('jobsFetched');
         sessionStorage.removeItem('fetchedJobsData');
         navigate('/dashboard');
@@ -49,6 +50,7 @@ const Auth = () => {
         if (data.session) {
           sessionStorage.setItem('userEmail', data.user.email);
           sessionStorage.setItem('userId', data.user.id);
+          sessionStorage.setItem('userName', data.user.user_metadata?.full_name || fullName || data.user.email.split('@')[0]);
           sessionStorage.removeItem('jobsFetched');
           sessionStorage.removeItem('fetchedJobsData');
           navigate('/dashboard');

@@ -84,13 +84,33 @@ const DetailedATSReport = ({ report }) => {
   const jdGapMatrix = report.jd_gap_matrix || deepAnalysis.jd_gap_matrix || [];
 
   /* ── section issue counts for sidebar ── */
-  const hasEmail   = Boolean(detChecks.email_detected ?? detChecks.contact_detected ?? true);
-  const hasPhone   = Boolean(detChecks.phone_detected ?? detChecks.contact_detected ?? true);
+  const hasEmail   = Boolean(
+    detChecks.email_detected ??
+    health.email_present ??
+    health.contact_info_present ??
+    detChecks.contact_detected ??
+    true
+  );
+  const hasPhone   = Boolean(
+    detChecks.phone_detected ??
+    health.phone_present ??
+    health.contact_info_present ??
+    detChecks.contact_detected ??
+    true
+  );
   const hasAddress = Boolean(detChecks.address_detected ?? true);
   const hasSummary = Boolean(secFeedback.summary?.status === 'strong' || secFeedback.professional_summary?.status === 'strong' || detChecks.sections_found?.includes('summary'));
   const hasEduSec  = Boolean(secFeedback.education?.status !== 'missing' || detChecks.sections_found?.includes('education'));
   const hasExpSec  = Boolean(secFeedback.experience?.status !== 'missing' || secFeedback.work_experience?.status !== 'missing' || detChecks.sections_found?.includes('experience'));
-  const hasWorkHist= Boolean(experience.years_found && parseFloat(experience.years_found) >= 0);
+  const yearsFoundNum = parseFloat(experience.years_found);
+  const hasInternshipEvidence =
+    Boolean(experience.fresher_evidence?.internships_found) ||
+    /internship|intern/i.test(String(experience.years_found || ""));
+  const hasWorkHist= Boolean(
+    detChecks.sections_found?.includes('experience') ||
+    (Number.isFinite(yearsFoundNum) && yearsFoundNum >= 0) ||
+    hasInternshipEvidence
+  );
   const jobTitleOk = experience.title_alignment === 'exact' || experience.title_alignment === 'adjacent';
   const eduMatchOk = Boolean(education.degree_found);
   const dateFormOk = !(formatting.issues || []).some(i =>
@@ -172,7 +192,26 @@ const DetailedATSReport = ({ report }) => {
         <div className="jr-card">
           <div className="jr-group-label">Contact Information</div>
           {contactRows.map((r, i) => <SectionRow key={i} status={r.ok ? 'pass' : 'fail'} description={r.desc} />)}
+          {detChecks.detected_profile_links && detChecks.detected_profile_links.length > 0 && (
+             <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #e2e8f0' }}>
+               <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#334155', marginBottom: '8px' }}>Detected Profiles:</div>
+               <ul style={{ margin: '0 0 0 20px', padding: 0, fontSize: '14px' }}>
+                 {detChecks.detected_profile_links.map((link, idx) => (
+                    <li key={idx}><a href={link} target="_blank" rel="noreferrer" style={{ color: '#2563eb', textDecoration: 'none' }}>{link}</a></li>
+                 ))}
+               </ul>
+             </div>
+          )}
         </div>
+
+        {detChecks.sections_missing && detChecks.sections_missing.length > 0 && (
+          <div className="jr-card" style={{ border: '1px solid #fecaca', background: '#fef2f2' }}>
+            <div className="jr-group-label" style={{ color: '#991b1b', borderBottomColor: '#fecaca' }}>Missing Critical Sections</div>
+            {detChecks.sections_missing.map((sec, i) => (
+              <SectionRow key={i} status="fail" description={`Missing Section: "${sec.toUpperCase()}"`} action="Please add this section to your resume." />
+            ))}
+          </div>
+        )}
 
         <div className="jr-card">
           <div className="jr-group-label">Summary</div>
@@ -389,6 +428,39 @@ const DetailedATSReport = ({ report }) => {
             </div>
           ))}
         </div>
+
+        {deepAnalysis.weak_bullets && deepAnalysis.weak_bullets.length > 0 && (
+          <div className="jr-card">
+            <div className="jr-group-label">Weak Bullets (Needs Metrics)</div>
+            {deepAnalysis.weak_bullets.map((wb, i) => (
+              <div key={i} style={{ borderBottom: i === deepAnalysis.weak_bullets.length - 1 ? 'none' : '1px solid #e2e8f0', paddingBottom: i === deepAnalysis.weak_bullets.length - 1 ? '0' : '12px', marginBottom: i === deepAnalysis.weak_bullets.length - 1 ? '0' : '12px' }}>
+                <SectionRow status="fail" description={`"${wb.original}"`} />
+                <div style={{ marginLeft: '40px', fontSize: '13px', color: '#64748b', background: '#f8fafc', padding: '8px', borderRadius: '4px', marginTop: '4px' }}>
+                  <div style={{ marginBottom: '4px' }}><strong style={{ color: '#dc2626' }}>Problem:</strong> {wb.problem}</div>
+                  <div><strong style={{ color: '#059669' }}>Rewrite Suggestion:</strong> {wb.rewrite}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {deepAnalysis.buzzwords_to_remove && deepAnalysis.buzzwords_to_remove.length > 0 && (
+          <div className="jr-card">
+            <div className="jr-group-label">Buzzwords Found</div>
+            {deepAnalysis.buzzwords_to_remove.map((bw, i) => (
+              <SectionRow key={i} status="warn" description={`"${bw.term}"`} action={bw.suggestion} />
+            ))}
+          </div>
+        )}
+
+        {deepAnalysis.weak_verbs_found && deepAnalysis.weak_verbs_found.length > 0 && (
+          <div className="jr-card">
+            <div className="jr-group-label">Weak Verbs Detected</div>
+            {deepAnalysis.weak_verbs_found.map((wv, i) => (
+              <SectionRow key={i} status="warn" description={`"${wv.term}"`} action={`Try using: ${wv.suggestion}`} />
+            ))}
+          </div>
+        )}
 
         {impactSentences && impactSentences.length > 0 && (
           <div className="jr-card">

@@ -62,6 +62,8 @@ const DetailedQuizReport = ({ quizAttempt }) => {
     if (!quizAttempt) return null;
     const passed = quizAttempt.passed;
     const quizScore = quizAttempt.score;
+    const answerCount = enrichedAnswers.filter(a => a.type !== 'screening_failure').length;
+    const totalQuestions = answerCount > 0 ? answerCount : 7;
 
     return (
         <div className="quiz-report-container animate-fade-in">
@@ -99,7 +101,7 @@ const DetailedQuizReport = ({ quizAttempt }) => {
                 <div className="stats-row mb-5" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                     <div className="stat-card glass-panel" style={{ textAlign: 'center', padding: '1rem' }}>
                         <span className="label" style={{ display: 'block', fontSize: '0.8rem', color: '#64748b' }}>Total Correct</span>
-                        <span className="value" style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>{Math.round((quizScore/100) * 6)} / 6</span>
+                        <span className="value" style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>{Math.round((quizScore / 100) * totalQuestions)} / {totalQuestions}</span>
                     </div>
                     <div className="stat-card glass-panel" style={{ textAlign: 'center', padding: '1rem' }}>
                         <span className="label" style={{ display: 'block', fontSize: '0.8rem', color: '#64748b' }}>Status</span>
@@ -118,6 +120,33 @@ const DetailedQuizReport = ({ quizAttempt }) => {
                                     <div className="flex justify-between items-center">
                                         <div className="font-bold text-error">Requirement Check: {ans.category}</div>
                                         <div className="badge badge-error">Answered: NO</div>
+                                    </div>
+                                ) : ans.qId === 'video_comm_1' ? (
+                                    <div className="detailed-q-review video-review">
+                                        <div className="flex justify-between items-start mb-3">
+                                            <div className="q-meta">
+                                                <span className="q-index" style={{ color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase' }}>Question {i+1} (Communication Round)</span>
+                                                <span className="difficulty-badge medium" style={{ marginLeft: '10px' }}>
+                                                    MULTIMODAL
+                                                </span>
+                                            </div>
+                                            <div className={`status-pill ${ ans.correct ? 'pass' : 'fail'}`}>
+                                                { ans.correct ? 'Passed' : 'Failed'}
+                                            </div>
+                                        </div>
+                                        <h4 className="mb-4" style={{ fontSize: '1.1rem', color: '#1e293b' }}>{ans.question}</h4>
+                                        
+                                        <div style={{ padding: '16px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '16px' }}>
+                                            <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 'bold', display: 'block', marginBottom: '8px', textTransform: 'uppercase' }}>Voice Transcript</div>
+                                            <p style={{ fontStyle: 'italic', color: '#334155', margin: 0 }}>"{ans.user_answer}"</p>
+                                        </div>
+
+                                        {ans.feedback && (
+                                            <div style={{ padding: '12px', background: ans.correct ? '#ecfdf5' : '#fef2f2', borderRadius: '8px', border: `1px solid ${ans.correct ? '#a7f3d0' : '#fecaca'}` }}>
+                                                <div style={{ fontSize: '0.8rem', color: ans.correct ? '#059669' : '#dc2626', fontWeight: 'bold', display: 'block', marginBottom: '4px', textTransform: 'uppercase' }}>AI Recruiter Feedback</div>
+                                                <span style={{ fontSize: '0.95rem', color: ans.correct ? '#065f46' : '#991b1b' }}>{ans.feedback}</span>
+                                            </div>
+                                        )}
                                     </div>
                                 ) : (
                                     <div className="detailed-q-review">

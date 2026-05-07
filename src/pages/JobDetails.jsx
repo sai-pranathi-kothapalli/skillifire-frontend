@@ -2,19 +2,26 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, Upload, CheckCircle, Sparkles, Briefcase, 
-  AlertCircle, BookOpen, FileText, Clock, Trophy, ArrowRight, XCircle
+  AlertCircle, BookOpen, FileText, Clock, Trophy, ArrowRight, XCircle, Calendar
 } from 'lucide-react';
 import DetailedATSReport from '../components/DetailedATSReport';
 import DetailedQuizReport from '../components/DetailedQuizReport';
 import Sidebar from '../components/Sidebar';
 import SuccessModal from '../components/SuccessModal';
+import VideoQuestion from '../components/VideoQuestion';
 import './Dashboard.css';
 import './JobDetails.css';
 import './Quiz.css';
 import API_BASE_URL from '../apiConfig';
+import { supabase } from '../supabaseClient';
 
 const JobDetails = () => {
+  const TOTAL_QUESTIONS = 7;
+  const PASS_PERCENT = 70;
+  const PASS_MIN_SCORE = Math.ceil((TOTAL_QUESTIONS * PASS_PERCENT) / 100);
+
   const { id } = useParams();
+  const BASE_URL = API_BASE_URL;
   const navigate = useNavigate();
   const [job, setJob] = useState(null);
   const [activeStage, setActiveStage] = useState('match'); // match, ats, quiz, interview
@@ -35,9 +42,10 @@ const JobDetails = () => {
   const [quizStep, setQuizStep] = useState('screening'); // screening, mcq, result
   const [quizData, setQuizData] = useState(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [timer, setTimer] = useState(10);
+  const [timer, setTimer] = useState(15);
   const [answers, setAnswers] = useState([]);
   const [quizScore, setQuizScore] = useState(0);
+  const [showVideoRound, setShowVideoRound] = useState(false);
   const [adaptiveQuestions, setAdaptiveQuestions] = useState([]);
   const timerRef = useRef(null);
   const [isQuizLoading, setIsQuizLoading] = useState(false);
@@ -45,6 +53,16 @@ const JobDetails = () => {
   const [quizAttemptData, setQuizAttemptData] = useState(null);
   const [screeningQuestions, setScreeningQuestions] = useState([]);
   const [currentScreeningIndex, setCurrentScreeningIndex] = useState(0);
+  const [showScreeningButtons, setShowScreeningButtons] = useState(false);
+
+  // Interview Slots State
+  const [interviewSubStage, setInterviewSubStage] = useState('idle');
+  // values: 'idle' | 'initializing' | 'selecting' | 'booking' | 'booked' | 'error'
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [bookedInterview, setBookedInterview] = useState(null);
+  const [interviewError, setInterviewError] = useState('');
 
   useEffect(() => {
     const savedJobs = sessionStorage.getItem('fetchedJobsData');
@@ -56,7 +74,175 @@ const JobDetails = () => {
         checkExistingAttempt(foundJob.id);
       }
     }
+
+    (async () => {
+      try {
+        // Check sessionStorage cache first (instant)
+        const cached = sessionStorage.getItem(`interviewBooking_${id}`);
+        if (cached) {
+          setBookedInterview(JSON.parse(cached));
+          setInterviewSubStage('booked');
+          return;
+        }
+        // Check database for persistent booking
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const res = await fetch(`${API_BASE_URL}/interviews/my-booking?job_id=${id}`, {
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        const data = await res.json();
+        if (data.booking?.interview_link) {
+          const b = {
+            interviewLink: data.booking.interview_link,
+            slotTime: data.booking.interview_slot_time,
+            endTime: data.booking.slot_end_time,
+            date: data.booking.interview_slot_time?.split('T')[0]
+          };
+          setBookedInterview(b);
+          sessionStorage.setItem(`interviewBooking_${id}`, JSON.stringify(b));
+          setInterviewSubStage('booked');
+        }
+      } catch (e) {
+        console.error('Booking check failed:', e);
+      }
+    })();
   }, [id]);
+
+  // Delay screening buttons
+  useEffect(() => {
+    if (quizStep === 'screening') {
+      setShowScreeningButtons(false);
+      const timer = setTimeout(() => {
+        setShowScreeningButtons(true);
+      }, 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [quizStep, currentScreeningIndex]);
+
+
+
+  // Fetch Slots when reaching interview stage
+  useEffect(() => {
+    if (activeStage === 'interview' && interviewSubStage === 'idle') {
+      fetchAvailableSlots();
+    }
+  }, [activeStage, interviewSubStage]);
+
+  const handleProceedToInterview = async () => {
+    // If already booked, just show the interview stage
+    if (interviewSubStage === 'booked') {
+      setActiveStage('interview');
+      return;
+    }
+
+    setActiveStage('interview');
+    setInterviewSubStage('initializing');
+    setInterviewError('');
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+
+      const initRes = await fetch(`${API_BASE_URL}/interviews/initialize`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          student_id: sessionStorage.getItem('userId'),
+          student_email: sessionStorage.getItem('userEmail'),
+          student_name: sessionStorage.getItem('userName'),
+          job_id: id
+        })
+      });
+
+      if (!initRes.ok) throw new Error('Could not initialize interview. Please try again.');
+      await fetchAvailableSlots(token);
+
+    } catch (err) {
+      setInterviewError(err.message);
+      setInterviewSubStage('error');
+    }
+  };
+
+  const fetchAvailableSlots = async (tokenArg) => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = tokenArg || session?.access_token;
+
+      const res = await fetch(`${API_BASE_URL}/interviews/slots?job_id=${id}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+
+      // data is array from external platform
+      const slots = Array.isArray(data) ? data : (data.slots || []);
+      const now = new Date();
+      const future = slots.filter(s => new Date(s.slot_time || s.slot_datetime) > now);
+
+      if (future.length === 0) {
+        setInterviewError('No slots available right now. Please check back later.');
+        setInterviewSubStage('error');
+        return;
+      }
+
+      setAvailableSlots(future);
+      const firstDate = new Date(future[0].slot_time).toDateString();
+      setSelectedDate(firstDate);
+      setInterviewSubStage('selecting');
+
+    } catch (err) {
+      setInterviewError('Could not load interview slots. Please try again.');
+      setInterviewSubStage('error');
+    }
+  };
+
+  const handleBookSlot = async () => {
+    if (!selectedSlot) return;
+    setInterviewSubStage('booking');
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+
+      const res = await fetch(`${API_BASE_URL}/interviews/book`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token}`
+        },
+        body: JSON.stringify({
+          student_id: sessionStorage.getItem('userId'),
+          student_email: sessionStorage.getItem('userEmail'),
+          student_name: sessionStorage.getItem('userName'),
+          job_id: id,
+          slot_id: selectedSlot.slot_id
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Booking failed. Please try a different slot.');
+      }
+
+      const data = await res.json();
+      const bookingData = {
+        interviewLink: data.interviewLink,
+        bookingToken: data.bookingToken,
+        slotTime: data.slotTime,
+        endTime: data.endTime,
+        date: data.date
+      };
+
+      setBookedInterview(bookingData);
+      sessionStorage.setItem(`interviewBooking_${id}`, JSON.stringify(bookingData));
+      setInterviewSubStage('booked');
+
+    } catch (err) {
+      setInterviewError(err.message);
+      setInterviewSubStage('error');
+    }
+  };
 
   const checkExistingAttempt = async (jobId) => {
     try {
@@ -182,29 +368,38 @@ const JobDetails = () => {
   const handleScreeningResponse = (response) => {
     if (response === 'No') {
       const failedCategory = screeningQuestions[currentScreeningIndex]?.category || 'requirements';
-      saveQuizResults(6, 0, [{ type: 'screening_failure', category: failedCategory }], `Withdrawn: Did not meet mandatory ${failedCategory} requirements.`);
+      saveQuizResults(TOTAL_QUESTIONS, 0, [{ type: 'screening_failure', category: failedCategory }], `Withdrawn: Did not meet mandatory ${failedCategory} requirements.`);
       setQuizStep('rejected');
     } else {
       if (currentScreeningIndex < screeningQuestions.length - 1) {
         setCurrentScreeningIndex(prev => prev + 1);
       } else {
         setQuizStep('mcq');
-        setTimer(10);
+        setTimer(15);
       }
     }
   };
 
+  const startTimer = () => {
+    setTimer(15);
+    clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setTimer(prev => {
+        if (prev <= 1) {
+            handleAnswer(null);
+            return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
   useEffect(() => {
-    let interval = null;
-    if (quizStep === 'mcq' && timer > 0) {
-      interval = setInterval(() => {
-        setTimer(prev => prev - 1);
-      }, 1000);
-    } else if (timer === 0 && quizStep === 'mcq') {
-      handleAnswer(null);
-    }
-    return () => clearInterval(interval);
-  }, [quizStep, timer]);
+      if (quizStep === 'mcq' && !showVideoRound) {
+          startTimer();
+      }
+      return () => clearInterval(timerRef.current);
+  }, [quizStep, showVideoRound, currentQuestionIndex]);
 
   const handleAnswer = (selectedOption) => {
     const currentQ = adaptiveQuestions[currentQuestionIndex];
@@ -222,18 +417,71 @@ const JobDetails = () => {
     setAnswers(newAnswers);
     if (isCorrect) setQuizScore(prev => prev + 1);
 
-    if (newAnswers.length < 6) {
+    // Trigger Video Round after 3rd question
+    if (newAnswers.length === 3 && !showVideoRound) {
+       setShowVideoRound(true);
+       clearInterval(timerRef.current);
+       return;
+    }
+
+    if (newAnswers.length < TOTAL_QUESTIONS) {
       const nextDiff = getNextDifficulty(isCorrect, currentQ.difficulty, newAnswers);
       const nextQ = getNextQuestionFromPool(nextDiff, newAnswers.map(a => a.qId), quizData.mcqs);
       setAdaptiveQuestions([...adaptiveQuestions, nextQ]);
       setCurrentQuestionIndex(prev => prev + 1);
-      setTimer(10);
+      startTimer();
     } else {
       clearInterval(timerRef.current);
       setQuizStep('result');
       const finalScoreCount = isCorrect ? quizScore + 1 : quizScore;
-      saveQuizResults(6, finalScoreCount, newAnswers);
+      saveQuizResults(TOTAL_QUESTIONS, finalScoreCount, newAnswers);
     }
+  };
+
+  const handleVideoComplete = async (videoBlob, transcript) => {
+     try {
+         const response = await fetch(`${API_BASE_URL}/quiz/evaluate-communication`, {
+             method: 'POST',
+             headers: { 'Content-Type': 'application/json' },
+             body: JSON.stringify({
+                 job_id: job?.id || 'unknown',
+                 transcript: transcript
+             })
+         });
+         const result = await response.json();
+
+         setShowVideoRound(false);
+         const videoAnswer = {
+            qId: 'video_comm_1',
+            correct: result.score === 1,
+            user_answer: transcript,
+            question: 'Communication Challenge: Explain why you are a great fit.',
+            options: ['Video Submitted'],
+            correct_answer: 'Professional and coherent pitch',
+            difficulty: 'medium',
+            feedback: result.feedback
+         };
+         setAnswers(prev => [...prev, videoAnswer]);
+         if (result.score === 1) {
+             setQuizScore(prev => prev + 1);
+         }
+         
+     } catch (err) {
+         console.error("Failed to evaluate video:", err);
+         setShowVideoRound(false);
+         // Fallback on failure
+         setAnswers(prev => [...prev, {
+            qId: 'video_comm_1', correct: true, user_answer: transcript, question: 'Communication Challenge', options: [], correct_answer: 'Passed', difficulty: 'medium'
+         }]);
+         setQuizScore(prev => prev + 1);
+     }
+
+     // Resume MCQ
+     const nextDiff = getNextDifficulty(true, 'medium', answers);
+     const nextQ = getNextQuestionFromPool(nextDiff, [...answers.map(a => a.qId), 'video_comm_1'], quizData.mcqs);
+     setAdaptiveQuestions([...adaptiveQuestions, nextQ]);
+     setCurrentQuestionIndex(prev => prev + 1);
+     startTimer();
   };
 
   const getNextDifficulty = (lastCorrect, lastDiff, currentAnswers) => {
@@ -241,7 +489,7 @@ const JobDetails = () => {
       if (lastDiff === 'easy') return 'medium';
       return 'hard';
     } else {
-      const recentFailures = currentAnswers.filter(a => !a.correct && quizData.mcqs.find(q => q.id === a.qId).difficulty === 'medium');
+      const recentFailures = currentAnswers.filter(a => !a.correct && quizData.mcqs.find(q => q.id === a.qId)?.difficulty === 'medium');
       if (recentFailures.length >= 2) return 'easy';
       if (lastDiff === 'hard') return 'medium';
       return 'easy';
@@ -255,15 +503,14 @@ const JobDetails = () => {
   };
 
   const saveQuizResults = async (total, finalScore, finalAnswers, customFeedback = null) => {
-    const passed = (finalScore / total) >= 0.75;
+    const passed = (finalScore / total) >= (PASS_PERCENT / 100);
     const userId = sessionStorage.getItem('userId');
     
-    // Default feedback if not provided
     let feedback = customFeedback;
     if (!feedback) {
         feedback = passed 
             ? `Cleared: Successfully met requirements and passed technical assessment with ${finalScore}/${total}.`
-            : `Failed: Scored ${finalScore}/${total}. Minimum 5 correct answers (75%) required to pass.`;
+            : `Failed: Scored ${finalScore}/${total}. Minimum ${PASS_MIN_SCORE} correct answers (${PASS_PERCENT}%) required to pass.`;
     }
 
     const formData = new FormData();
@@ -296,7 +543,7 @@ const JobDetails = () => {
       <div className="experience-flow-container animate-fade-in">
         <div className="flow-steps">
           {stages.map((s, i) => {
-            const isCompleted = stages.findIndex(st => st.id === highestStage) > i || (s.id === 'match' && matchComplete) || (s.id === 'ats' && matchComplete) || (s.id === 'quiz' && ((quizStep === 'result' && quizScore >= 5) || quizAttemptData?.passed));
+            const isCompleted = stages.findIndex(st => st.id === highestStage) > i || (s.id === 'match' && matchComplete) || (s.id === 'ats' && matchComplete) || (s.id === 'quiz' && ((quizStep === 'result' && quizScore >= PASS_MIN_SCORE) || quizAttemptData?.passed));
             const isActive = activeStage === s.id;
             const isLocked = stages.findIndex(st => st.id === highestStage) < i;
 
@@ -523,14 +770,18 @@ const JobDetails = () => {
                         )}
                         <h2>{quizAttemptData?.passed ? "Assessment Cleared!" : "Assessment Result"}</h2>
                         <div className="final-score-display">
-                            <span className="score-big">{quizAttemptData ? Math.round((quizAttemptData.score / 100) * 6) : 0}</span>/6
+                            <span className="score-big">{quizAttemptData ? Math.round((quizAttemptData.score / 100) * TOTAL_QUESTIONS) : 0}</span>/{TOTAL_QUESTIONS}
                         </div>
                         <p className="mt-2 text-muted">
                             {quizAttemptData?.feedback}
                         </p>
                         {quizAttemptData?.passed ? (
-                            <button className="btn btn-primary mt-4" onClick={() => setActiveStage('interview')}>
-                                Proceed to Interview <ArrowRight size={18} />
+                            <button 
+                                className={`btn btn-primary mt-4 ${interviewSubStage === 'initializing' ? 'loading' : ''}`} 
+                                onClick={handleProceedToInterview}
+                                disabled={interviewSubStage === 'initializing'}
+                            >
+                                {interviewSubStage === 'initializing' ? "Setting up platform..." : "Proceed to Interview"} <ArrowRight size={18} />
                             </button>
                         ) : (
                             <button className="btn btn-outline mt-4" onClick={() => setActiveStage('match')}>Back to Job Details</button>
@@ -540,7 +791,7 @@ const JobDetails = () => {
                     <div className="quiz-start-view glass-panel text-center p-5">
                         <BookOpen size={64} className="text-accent mb-3" />
                         <h2>Technical Assessment</h2>
-                        <p>6 Adaptive questions. 10 seconds each. One shot.</p>
+                        <p>{TOTAL_QUESTIONS} total rounds (including communication). 15 seconds each MCQ. One shot.</p>
                         <button className={`btn btn-primary btn-lg mt-4 ${isQuizLoading ? 'loading' : ''}`} onClick={startQuiz}>
                             {isQuizLoading ? "Preparing Quiz..." : "Start Assessment Now"}
                         </button>
@@ -550,40 +801,68 @@ const JobDetails = () => {
                         <div className="step-badge mb-3">Requirement {currentScreeningIndex + 1}/{screeningQuestions.length}</div>
                         <h4 className="text-accent mb-2 uppercase text-xs tracking-widest">{screeningQuestions[currentScreeningIndex].category}</h4>
                         <h2>{screeningQuestions[currentScreeningIndex].question}</h2>
-                        <div className="flex gap-4 justify-center mt-6">
-                            <button className="btn btn-success px-8" onClick={() => handleScreeningResponse('Yes')}>Yes, I Agree</button>
-                            <button className="btn btn-success px-8" onClick={() => handleScreeningResponse('No')}>No</button>
+                        <div className="flex gap-4 justify-center mt-6" style={{ minHeight: '48px' }}>
+                            {showScreeningButtons && (
+                                <>
+                                    <button className="btn btn-success px-8 animate-fade-in" onClick={() => handleScreeningResponse('Yes')}>Yes, I Agree</button>
+                                    <button className="btn btn-success px-8 animate-fade-in" onClick={() => handleScreeningResponse('No')}>No</button>
+                                </>
+                            )}
                         </div>
                     </div>
                 ) : quizStep === 'mcq' ? (
+                  <div className="job-quiz animate-fade-in">
                     <div className="quiz-card glass-panel">
-                        <div className="quiz-header">
-                            <span className="q-progress">Question {answers.length + 1} of 6</span>
-                            <div className="timer-pill">
-                                <Clock size={16} />
-                                <span className={timer < 4 ? 'text-red' : ''}>{timer}s</span>
+                      {showVideoRound ? (
+                        <VideoQuestion onComplete={handleVideoComplete} />
+                      ) : (
+                        <>
+                          <div className="quiz-header">
+                            <div className="quiz-stats">
+                              <span className="q-count">Question {answers.length + 1} of {TOTAL_QUESTIONS}</span>
+                              <span className={`difficulty-badge ${adaptiveQuestions[currentQuestionIndex].difficulty}`}>
+                                {adaptiveQuestions[currentQuestionIndex].difficulty}
+                              </span>
                             </div>
-                        </div>
-                        <div className="timer-line">
-                            <div className="timer-fill" style={{width: `${(timer/10)*100}%`}}></div>
-                        </div>
-                        <h2 className="q-text mt-4">{adaptiveQuestions[currentQuestionIndex].question}</h2>
-                        <div className="options-stack mt-4">
-                            {adaptiveQuestions[currentQuestionIndex].options.map((opt, idx) => (
-                                <button key={idx} className="option-row" onClick={() => handleAnswer(opt.charAt(0))}>
-                                    {opt}
-                                </button>
+                            <div className="timer-wrapper">
+                              <Clock size={18} />
+                              <span className={`timer-text ${timer < 4 ? 'warning' : ''}`}>{timer}s</span>
+                            </div>
+                          </div>
+                          
+                          <div className="timer-bar-container">
+                            <div className="timer-bar" style={{ width: `${(timer / 15) * 100}%` }}></div>
+                          </div>
+
+                          <h2 className="question-text">{adaptiveQuestions[currentQuestionIndex].question}</h2>
+                          
+                          <div className="options-grid">
+                            {adaptiveQuestions[currentQuestionIndex].options.map((option, idx) => (
+                              <button 
+                                key={idx} 
+                                className="option-btn"
+                                onClick={() => handleAnswer(option.charAt(0))}
+                              >
+                                {option}
+                              </button>
                             ))}
-                        </div>
+                          </div>
+                        </>
+                      )}
                     </div>
+                  </div>
                 ) : (
                      <div className="animate-fade-in">
-                        <DetailedQuizReport quizAttempt={{ score: Math.round((quizScore/6)*100), passed: quizScore >= 5, answers: answers }} />
+                        <DetailedQuizReport quizAttempt={{ score: Math.round((quizScore / TOTAL_QUESTIONS) * 100), passed: quizScore >= PASS_MIN_SCORE, answers: answers }} />
                         
                         <div className="actions mt-6 flex justify-center gap-4">
-                            {quizScore >= 5 ? (
-                                <button className="btn btn-primary btn-lg" onClick={() => setActiveStage('interview')}>
-                                    Proceed to Interview <ArrowRight size={18} />
+                            {quizScore >= PASS_MIN_SCORE ? (
+                                <button 
+                                    className={`btn btn-primary btn-lg ${interviewSubStage === 'initializing' ? 'loading' : ''}`} 
+                                    onClick={handleProceedToInterview}
+                                    disabled={interviewSubStage === 'initializing'}
+                                >
+                                    {interviewSubStage === 'initializing' ? "Setting up platform..." : "Proceed to Interview"} <ArrowRight size={18} />
                                 </button>
                             ) : (
                                 <button className="btn btn-outline" onClick={() => setActiveStage('match')}>Back to Job Matcher</button>
@@ -594,18 +873,159 @@ const JobDetails = () => {
               </div>
             )}
 
-            {activeStage === 'interview' && (
-              <div className="interview-stage animate-fade-in">
-                <div className="interview-card glass-panel text-center p-5">
-                    <Briefcase size={64} className="text-success mb-3" />
-                    <h2>Final Stage: AI Interview</h2>
-                    <p>You have cleared all technical hurdles. A real-time AI agent is ready to interview you.</p>
-                    <button className="btn btn-success btn-lg mt-4" onClick={() => navigate('/interview')}>
-                        Start AI Interview Round
-                    </button>
+            {activeStage === 'interview' && (() => {
+              // Group slots by date
+              const slotsByDate = availableSlots.reduce((acc, slot) => {
+                const key = new Date(slot.slot_time).toDateString();
+                if (!acc[key]) acc[key] = [];
+                acc[key].push(slot);
+                return acc;
+              }, {});
+              const dateKeys = Object.keys(slotsByDate);
+
+              return (
+                <div className="interview-stage animate-fade-in">
+                  <div className="interview-card glass-panel">
+                    {(interviewSubStage === 'idle' || interviewSubStage === 'initializing') && (
+                      <div className="interview-init-card">
+                        <div className="interview-spinner mx-auto mb-4"></div>
+                        <h3>Setting up your interview...</h3>
+                        <p>Enrolling you and preparing available time slots for this role. Just a moment.</p>
+                      </div>
+                    )}
+
+                    {interviewSubStage === 'selecting' && (
+                      <div className="slot-selection-wrapper">
+                        <h3>Choose Your Interview Slot</h3>
+                        <p className="mb-4 text-muted">Select a date and time that works for you</p>
+                        
+                        <div className="slot-date-tabs">
+                          {dateKeys.map(dateKey => (
+                            <button
+                              key={dateKey}
+                              className={`slot-date-tab ${selectedDate === dateKey ? 'active' : ''}`}
+                              onClick={() => { setSelectedDate(dateKey); setSelectedSlot(null); }}
+                            >
+                              {new Date(dateKey).toLocaleDateString('en-IN', { 
+                                weekday: 'short', month: 'short', day: 'numeric' 
+                              })}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="slot-time-grid mt-6">
+                          {(slotsByDate[selectedDate] || []).map(slot => {
+                            const isFull = slot.available === 0;
+                            const isSelected = selectedSlot?.slot_id === slot.slot_id;
+                            return (
+                              <button
+                                key={slot.slot_id}
+                                className={`slot-time-btn ${isSelected ? 'selected' : ''} ${isFull ? 'full' : ''}`}
+                                disabled={isFull}
+                                onClick={() => setSelectedSlot(slot)}
+                              >
+                                <span className="slot-time-label font-bold text-lg">
+                                  {new Date(slot.slot_time).toLocaleTimeString('en-IN', { 
+                                    hour: '2-digit', minute: '2-digit' 
+                                  })}
+                                </span>
+                                <span className={`slot-capacity-label ${slot.available <= 5 ? 'low' : ''} ${isFull ? 'full' : ''}`}>
+                                  {isFull ? 'Full' : `${slot.available} spots left`}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <button
+                          className="slot-confirm-btn"
+                          disabled={!selectedSlot}
+                          onClick={handleBookSlot}
+                        >
+                          Confirm & Book This Slot
+                        </button>
+
+                        <button className="slot-refresh-btn" onClick={() => fetchAvailableSlots()}>
+                          Refresh slots
+                        </button>
+                      </div>
+                    )}
+
+                    {interviewSubStage === 'booking' && (
+                      <div className="interview-init-card">
+                        <div className="interview-spinner mx-auto mb-4"></div>
+                        <h3>Securing your slot...</h3>
+                        <p>Please wait while we confirm your booking.</p>
+                      </div>
+                    )}
+
+                    {interviewSubStage === 'booked' && (
+                      <div className="interview-booked-card p-6 text-center">
+                        <div className="booked-icon mb-4" style={{ fontSize: '48px' }}>✅</div>
+                        <h3>Interview Scheduled!</h3>
+                        <p className="booked-slot-time my-3 font-semibold text-lg text-success">
+                          {new Date(bookedInterview?.slotTime).toLocaleString('en-IN', { 
+                            dateStyle: 'full', timeStyle: 'short' 
+                          })}
+                        </p>
+                        {bookedInterview?.interviewLink ? (
+                          <>
+                            <button 
+                              className="join-interview-btn"
+                              onClick={() => window.open(bookedInterview.interviewLink, '_blank')}
+                            >
+                              Join Interview Room
+                            </button>
+                            <button
+                              className="view-report-btn"
+                              onClick={() => navigate(`/dashboard/job/${id}/interview-report`)}
+                            >
+                              View Interview Report
+                            </button>
+                          </>
+                        ) : (
+                          <p>Your slot is confirmed. The interview link will be sent to your email.</p>
+                        )}
+                        <p className="booked-email-note">
+                          A confirmation has been sent to your registered email.
+                        </p>
+                        {bookedInterview?.slotTime && (
+                          <a 
+                            className="add-calendar-btn"
+                            href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=AI+Interview+-+SkilliFire&dates=${
+                              new Date(bookedInterview.slotTime).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z'
+                            }/${
+                              new Date(bookedInterview.endTime || bookedInterview.slotTime).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z'
+                            }&details=Join+here:+${encodeURIComponent(bookedInterview.interviewLink || '')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            + Add to Google Calendar
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {interviewSubStage === 'error' && (
+                      <div className="interview-error-card text-center p-6">
+                        <div className="error-icon mb-4" style={{ fontSize: '48px' }}>❌</div>
+                        <h3>Something went wrong</h3>
+                        <p className="my-3 text-red-500">{interviewError}</p>
+                        <button 
+                          className="interview-retry-btn"
+                          onClick={() => {
+                            setInterviewError('');
+                            fetchAvailableSlots();
+                          }}
+                        >
+                          Try Again
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </div>
       </main>

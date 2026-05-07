@@ -3,6 +3,13 @@
     margin: 0 auto;
 }
 
+.admin-content-section {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 16px;
+}
+
 .admin-stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -54,15 +61,15 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 24px;
-    padding: 10px 0;
+    margin-bottom: 16px;
+    padding: 0;
 }
 
 .search-box {
     display: flex;
     align-items: center;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #f8fafc;
+    border: 1px solid #dbe2ea;
     border-radius: 10px;
     padding: 0 16px;
     width: 350px;
@@ -70,14 +77,14 @@
 }
 
 .search-box:focus-within {
-    border-color: var(--accent);
-    background: rgba(255, 255, 255, 0.08);
+    border-color: #f97316;
+    background: #ffffff;
 }
 
 .search-box input {
     background: transparent;
     border: none;
-    color: white;
+    color: #0f172a;
     padding: 12px;
     width: 100%;
     outline: none;
@@ -98,17 +105,22 @@
     font-size: 0.85rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--text-muted);
-    border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+    color: #64748b;
+    border-bottom: 2px solid #e2e8f0;
 }
 
 .admin-table td {
     padding: 20px 16px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid #edf2f7;
+    color: #0f172a;
 }
 
 .admin-table tr:hover td {
-    background: rgba(255, 255, 255, 0.02);
+    background: #f8fafc;
+}
+
+.admin-table tr.active-row td {
+    background: #eff6ff;
 }
 
 .student-id-cell {
@@ -149,6 +161,21 @@
     color: white;
 }
 
+.student-link-btn {
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    padding: 0;
+}
+
+.student-link-btn:hover {
+    color: #1d4ed8;
+}
+
 .badge {
     padding: 4px 10px;
     border-radius: 6px;
@@ -159,3 +186,27 @@
 
 .badge-success { background: rgba(16, 185, 129, 0.2); color: #10b981; }
 .badge-warning { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+
+.admin-grid-layout {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    align-items: start;
+}
+
+.prompt-panel {
+    position: sticky;
+    top: 16px;
+    max-height: 76vh;
+    overflow: auto;
+}
+
+@media (max-width: 1100px) {
+    .admin-grid-layout {
+        grid-template-columns: 1fr;
+    }
+    .prompt-panel {
+        position: static;
+        max-height: none;
+    }
+}

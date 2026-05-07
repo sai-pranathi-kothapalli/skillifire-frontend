@@ -8,6 +8,10 @@ import './Quiz.css';
 import API_BASE_URL from '../apiConfig';
 
 const Quiz = () => {
+  const TOTAL_QUESTIONS = 7;
+  const PASS_PERCENT = 75;
+  const PASS_MIN_SCORE = Math.ceil((TOTAL_QUESTIONS * PASS_PERCENT) / 100);
+
   const navigate = useNavigate();
   const [step, setStep] = useState('selection'); // selection, screening, mcq, result
   const [selectedJob, setSelectedJob] = useState(null);
@@ -36,7 +40,7 @@ const Quiz = () => {
       const data = await response.json();
       
       if (data && data.history) {
-        const passedEvaluations = data.history.filter(h => h.match_score >= 75);
+        const passedEvaluations = data.history.filter(h => (h.ats_report?.match_score || 0) >= 75);
         
         // For each passed job, check if already attempted
         const jobsWithStatus = await Promise.all(passedEvaluations.map(async (job) => {
@@ -78,11 +82,14 @@ const Quiz = () => {
     }
   };
 
-  // Stage 2: Prepare the 6-question pool
+  // Stage 2: Prepare the adaptive question pool
   const prepareAdaptivePool = () => {
     // In a real adaptive test, we pick the first question (Easy)
     // and then decide the next one based on correctness.
-    const firstQuestion = quizData.mcqs.find(q => q.difficulty === 'easy');
+    const easyPool = quizData.mcqs.filter(q => q.difficulty === 'easy');
+    const firstQuestion = easyPool.length > 0 
+      ? easyPool[Math.floor(Math.random() * easyPool.length)]
+      : quizData.mcqs[0];
     setAdaptiveQuestions([firstQuestion]);
     setCurrentQuestionIndex(0);
   };
@@ -118,7 +125,7 @@ const Quiz = () => {
     if (isCorrect) setScore(prev => prev + 1);
 
     // Adaptive Selection Logic
-    if (newAnswers.length < 6) {
+    if (newAnswers.length < TOTAL_QUESTIONS) {
       const nextDiff = getNextDifficulty(isCorrect, currentQ.difficulty);
       const nextQ = getNextQuestionFromPool(nextDiff, newAnswers.map(a => a.qId));
       setAdaptiveQuestions([...adaptiveQuestions, nextQ]);
@@ -127,7 +134,7 @@ const Quiz = () => {
     } else {
       clearInterval(timerRef.current);
       setStep('result');
-      saveResults(newAnswers.length, score + (isCorrect ? 1 : 0));
+      saveResults(newAnswers);
     }
   };
 
@@ -153,16 +160,23 @@ const Quiz = () => {
 
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
-  const saveResults = async (total, finalScore) => {
-    const passed = (finalScore / total) >= 0.75;
+  const saveResults = async (finalAnswers) => {
+    const total = finalAnswers.length;
+    const correctCount = finalAnswers.filter(a => a.correct).length;
+    const scorePercentage = Math.round((correctCount / total) * 100);
+    const passed = scorePercentage >= PASS_PERCENT;
     const userId = sessionStorage.getItem('userId');
     
+    // Update local score state for the final UI display
+    setScore(correctCount);
+
     const formData = new FormData();
     formData.append('student_id', userId);
     formData.append('job_id', selectedJob.job_id);
-    formData.append('score', Math.round((finalScore / total) * 100));
+    formData.append('score', scorePercentage);
     formData.append('passed', passed);
-    formData.append('answers', JSON.stringify(answers));
+    formData.append('answers', JSON.stringify(finalAnswers));
+    formData.append('feedback', passed ? "Passed Technical Assessment" : `Failed: Scored ${correctCount}/${total}. Minimum ${PASS_MIN_SCORE}/${TOTAL_QUESTIONS} required.`);
 
     await fetch(`${API_BASE_URL}/quiz/submit`, {
       method: 'POST',
@@ -181,7 +195,7 @@ const Quiz = () => {
       <SuccessModal 
         isOpen={showSuccessModal} 
         onClose={() => setShowSuccessModal(false)} 
-        score={Math.round((score / 6) * 100)} 
+        score={Math.round((score / TOTAL_QUESTIONS) * 100)} 
         type="quiz"
       />
       
@@ -243,7 +257,7 @@ const Quiz = () => {
             <div className="quiz-card glass-panel">
               <div className="quiz-header">
                 <div className="quiz-stats">
-                  <span className="q-count">Question {answers.length + 1} of 6</span>
+                  <span className="q-count">Question {answers.length + 1} of {TOTAL_QUESTIONS}</span>
                   <span className={`difficulty-badge ${adaptiveQuestions[currentQuestionIndex].difficulty}`}>
                     {adaptiveQuestions[currentQuestionIndex].difficulty}
                   </span>
@@ -278,19 +292,19 @@ const Quiz = () => {
         {step === 'result' && (
           <div className="quiz-container result-view animate-fade-in">
             <div className="quiz-card glass-panel text-center">
-               <Trophy size={64} className={score >= 5 ? 'text-success' : 'text-primary'} />
-               <h1>{score >= 5 ? "Congratulations!" : "Quiz Completed"}</h1>
+               <Trophy size={64} className={score >= PASS_MIN_SCORE ? 'text-success' : 'text-primary'} />
+               <h1>{score >= PASS_MIN_SCORE ? "Congratulations!" : "Quiz Completed"}</h1>
                <div className="final-score">
-                  <span className={score >= 5 ? "score-num success" : "score-num failure"}>{score}</span>
-                  <span className="score-total">/ 6</span>
+                  <span className={score >= PASS_MIN_SCORE ? "score-num success" : "score-num failure"}>{score}</span>
+                  <span className="score-total">/ {TOTAL_QUESTIONS}</span>
                </div>
                <p className="result-text">
-                  {score >= 5 
+                  {score >= PASS_MIN_SCORE 
                     ? "Fantastic! You've successfully cleared the technical assessment." 
                     : "Sorry, you couldn't clear the assessment this time. Review your skills and try for other roles."}
                </p>
                
-               {score >= 5 ? (
+               {score >= PASS_MIN_SCORE ? (
                  <button className="btn btn-primary btn-lg mt-4 btn-icon-text" onClick={() => navigate('/interview')}>
                     Proceed to Interview <ArrowRight size={20} />
                  </button>

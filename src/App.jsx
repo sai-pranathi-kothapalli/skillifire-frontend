@@ -9,6 +9,7 @@ import Quiz from './pages/Quiz';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminLogin from './pages/AdminLogin';
 import Homepage from './pages/Homepage';
+import InterviewReport from './pages/InterviewReport';
 import './index.css';
 
 function App() {
@@ -39,6 +40,7 @@ function App() {
           <Route path="/auth" element={<Auth />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/dashboard/job/:id" element={<JobDetails />} />
+          <Route path="/dashboard/job/:id/interview-report" element={<InterviewReport />} />
           <Route path="/history" element={<History />} />
           <Route path="/quiz" element={<Quiz />} />
           <Route path="/admin" element={<AdminDashboard />} />
